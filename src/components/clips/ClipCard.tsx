@@ -1,0 +1,333 @@
+import React, { useState, useRef, useEffect } from "react";
+import {
+  Star,
+  ExternalLink,
+  CheckSquare,
+  Trash2,
+  Folder as FolderIcon,
+  MoreHorizontal,
+  ArrowRight,
+  Pencil,
+  Check,
+  Image as ImageIcon,
+} from "lucide-react";
+import type { Clip, ClipKanbanStatus, Folder, Task } from "../../types/database";
+import { StorageImage } from "../common/StorageImage";
+import { useTranslation } from "../../i18n/LanguageContext";
+
+interface ClipCardProps {
+  clip: Clip;
+  folder?: Folder;
+  allFolders: Folder[];
+  linkedTask?: Task;
+  onToggleFavorite: (clip: Clip) => void;
+  onMoveColumn: (clip: Clip, status: ClipKanbanStatus) => void;
+  onMoveFolder: (clip: Clip, folderId: string | null) => void;
+  onConvertToTask: (clip: Clip) => void;
+  onOpenLinkedTask: (task: Task) => void;
+  onEdit: (clip: Clip) => void;
+  onDelete: (clip: Clip) => void;
+  onOpenImage: (src: string) => void;
+  onDragStart?: (e: React.DragEvent, id: string) => void;
+}
+
+const COLUMNS: ClipKanbanStatus[] = ["inbox", "reading", "active_projects", "archive"];
+
+export const ClipCard: React.FC<ClipCardProps> = ({
+  clip,
+  folder,
+  allFolders,
+  linkedTask,
+  onToggleFavorite,
+  onMoveColumn,
+  onMoveFolder,
+  onConvertToTask,
+  onOpenLinkedTask,
+  onEdit,
+  onDelete,
+  onOpenImage,
+  onDragStart,
+}) => {
+  const { t } = useTranslation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onOutside);
+    return () => document.removeEventListener("mousedown", onOutside);
+  }, [menuOpen]);
+
+  const folderColor = folder?.color || "#8b87ff";
+  const hasPreviewImage = Boolean(clip.storage_path || clip.og_image_url);
+
+  const openUrl = () => {
+    if (!clip.url) return;
+    window.open(clip.url, "_blank", "noopener,noreferrer");
+  };
+
+  return (
+    <div
+      draggable={Boolean(onDragStart)}
+      onDragStart={(e) => onDragStart?.(e, clip.id)}
+      className={`relative liquid-lens rounded-xl p-3 space-y-2.5 border border-border hover:border-border-strong transition-all shadow-sm ${
+        menuOpen ? "z-30" : ""
+      }`}
+    >
+      {/* Top Meta Row */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground truncate">
+          {clip.kind === "image" && <ImageIcon className="size-3 text-primary shrink-0" />}
+          <span className="truncate">{clip.host || (clip.kind === "image" ? "image" : "clip")}</span>
+        </span>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => onToggleFavorite(clip)}
+            className={`p-1 rounded-lg transition-colors cursor-pointer ${
+              clip.is_favorite
+                ? "text-amber-400"
+                : "text-muted-foreground/40 hover:text-muted-foreground"
+            }`}
+            aria-label={t.clips.actions.favorite}
+          >
+            <Star className={`size-3.5 ${clip.is_favorite ? "fill-current" : ""}`} />
+          </button>
+
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/5 cursor-pointer"
+              aria-label={t.common.moreActions}
+            >
+              <MoreHorizontal className="size-4" />
+            </button>
+
+            {menuOpen && (
+              <div className="absolute right-0 top-full mt-1 w-48 rounded-xl border border-border-strong bg-[#141418] shadow-2xl p-1.5 z-40 space-y-0.5 max-h-80 overflow-y-auto">
+                <div className="px-2 py-1 text-[10px] font-mono uppercase text-muted-foreground">
+                  {t.clips.actions.moveTo}
+                </div>
+                {COLUMNS.filter((c) => c !== clip.kanban_status).map((col) => (
+                  <button
+                    key={col}
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onMoveColumn(clip, col);
+                    }}
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-foreground hover:bg-white/5 text-left cursor-pointer"
+                  >
+                    <ArrowRight className="size-3 text-primary" />
+                    <span>{t.clips.columns[col]}</span>
+                  </button>
+                ))}
+
+                {allFolders.length > 0 && (
+                  <>
+                    <div className="h-px bg-border my-1" />
+                    <div className="px-2 py-1 text-[10px] font-mono uppercase text-muted-foreground">
+                      {t.clips.actions.changeFolder}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onMoveFolder(clip, null);
+                      }}
+                      className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-left cursor-pointer ${
+                        !clip.folder_id
+                          ? "bg-primary/15 text-primary"
+                          : "text-foreground hover:bg-white/5"
+                      }`}
+                    >
+                      <FolderIcon className="size-3 text-muted-foreground" />
+                      <span>{t.clips.unfiled}</span>
+                    </button>
+                    {allFolders.map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onMoveFolder(clip, f.id);
+                        }}
+                        className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-left cursor-pointer ${
+                          clip.folder_id === f.id
+                            ? "bg-primary/15 text-primary"
+                            : "text-foreground hover:bg-white/5"
+                        }`}
+                      >
+                        <FolderIcon className="size-3 shrink-0" style={{ color: f.color }} />
+                        <span className="truncate">{f.name}</span>
+                      </button>
+                    ))}
+                  </>
+                )}
+
+                <div className="h-px bg-border my-1" />
+                {linkedTask && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onConvertToTask(clip);
+                    }}
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-foreground hover:bg-white/5 text-left cursor-pointer"
+                  >
+                    <CheckSquare className="size-3.5 text-primary" />
+                    <span>{t.clips.actions.convertAgain}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onEdit(clip);
+                  }}
+                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-foreground hover:bg-white/5 text-left cursor-pointer"
+                >
+                  <Pencil className="size-3.5 text-muted-foreground" />
+                  <span>{t.clips.actions.editClip}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onDelete(clip);
+                  }}
+                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-rose-400 hover:bg-rose-500/10 text-left cursor-pointer"
+                >
+                  <Trash2 className="size-3.5" />
+                  <span>{t.clips.actions.deleteClip}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Image Preview (Storage or OG Image) */}
+      {hasPreviewImage && (
+        <div className="rounded-lg overflow-hidden border border-border bg-surface-sunken">
+          <StorageImage
+            storagePath={clip.storage_path}
+            fallbackUrl={clip.og_image_url}
+            alt={clip.title}
+            className="w-full h-32 object-cover hover:scale-[1.02] transition-transform duration-200"
+            onClick={(src) => onOpenImage(src)}
+          />
+        </div>
+      )}
+
+      {/* Title */}
+      {clip.url ? (
+        <button
+          type="button"
+          onClick={openUrl}
+          className="block w-full text-left text-xs font-semibold text-foreground hover:text-primary transition-colors line-clamp-2 leading-snug cursor-pointer"
+        >
+          {clip.title}
+        </button>
+      ) : (
+        <p className="text-xs font-semibold text-foreground line-clamp-2 leading-snug">
+          {clip.title}
+        </p>
+      )}
+
+      {clip.short_description && (
+        <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
+          {clip.short_description}
+        </p>
+      )}
+
+      {clip.notes && (
+        <p className="text-[11px] text-muted-foreground bg-background/50 p-2 rounded-lg border-l-2 border-primary/50 line-clamp-2">
+          {clip.notes}
+        </p>
+      )}
+
+      {/* Footer: Folder Badge + Touch-Accessible Primary Actions */}
+      <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
+        {folder ? (
+          <span
+            className="px-2 py-0.5 rounded-md text-[10px] font-medium inline-flex items-center gap-1 max-w-[120px]"
+            style={{
+              backgroundColor: `${folderColor}20`,
+              color: folderColor,
+              border: `1px solid ${folderColor}40`,
+            }}
+          >
+            <FolderIcon className="size-2.5 shrink-0" />
+            <span className="truncate">{folder.name}</span>
+          </span>
+        ) : (
+          <span className="text-[10px] font-mono text-muted-foreground/60">
+            {t.clips.unfiled}
+          </span>
+        )}
+
+        <div className="flex items-center gap-1 shrink-0">
+          {linkedTask ? (
+            <button
+              type="button"
+              onClick={() => onOpenLinkedTask(linkedTask)}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                linkedTask.status === "done"
+                  ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/20"
+                  : "bg-emerald-500/15 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25"
+              }`}
+              title={t.clips.actions.openLinkedTask}
+            >
+              <Check className="size-3 shrink-0" />
+              <span className="hidden sm:inline">
+                {linkedTask.status === "done"
+                  ? `${t.clips.actions.inTasks} (${t.clips.actions.inTasksDone})`
+                  : t.clips.actions.inTasks}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onConvertToTask(clip)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap shrink-0 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+              title={t.clips.actions.convertToTask}
+            >
+              <CheckSquare className="size-3 shrink-0" />
+              <span className="hidden sm:inline">Task</span>
+            </button>
+          )}
+
+          {clip.url && (
+            <button
+              type="button"
+              onClick={openUrl}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors cursor-pointer"
+              title={t.clips.actions.openLink}
+            >
+              <ExternalLink className="size-3 shrink-0" />
+              <span>{t.common.open}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onDelete(clip)}
+            className="p-1.5 rounded-lg text-muted-foreground/70 hover:text-rose-400 hover:bg-rose-500/10 transition-colors shrink-0 cursor-pointer"
+            title={t.clips.actions.deleteClip}
+            aria-label={t.clips.actions.deleteClip}
+          >
+            <Trash2 className="size-3.5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
