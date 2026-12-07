@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Search, X, Home, Bookmark, CheckSquare, Calendar, Settings, Plus, ExternalLink } from "lucide-react";
 import type { Clip, TabId, Task } from "../../types/database";
+import { openExternalUrl } from "../../lib/utils";
 import { useTranslation } from "../../i18n/LanguageContext";
 
 interface CommandPaletteProps {
@@ -228,9 +229,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   key={clip.id}
                   type="button"
                   onClick={() => {
-                    if (clip.url) {
-                      window.open(clip.url, "_blank", "noopener,noreferrer");
-                    } else {
+                    if (!openExternalUrl(clip.url)) {
                       onSelectTab("clips");
                     }
                     onClose();

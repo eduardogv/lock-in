@@ -22,6 +22,34 @@ export function isValidHttpUrl(input: string): boolean {
   }
 }
 
+export function sanitizeExternalUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url.trim());
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function openExternalUrl(url: string | null | undefined): boolean {
+  const safeUrl = sanitizeExternalUrl(url);
+  if (!safeUrl || typeof document === "undefined") return false;
+
+  const anchor = document.createElement("a");
+  anchor.href = safeUrl;
+  anchor.target = "_blank";
+  anchor.rel = "noopener noreferrer";
+  anchor.style.display = "none";
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  return true;
+}
+
 export function toLocalDateIso(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");

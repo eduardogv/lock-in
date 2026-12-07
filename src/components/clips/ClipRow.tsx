@@ -13,6 +13,7 @@ import {
   Link2,
 } from "lucide-react";
 import type { Clip, ClipKanbanStatus, Folder, Task } from "../../types/database";
+import { sanitizeExternalUrl } from "../../lib/utils";
 import { StorageImage } from "../common/StorageImage";
 import { useTranslation } from "../../i18n/LanguageContext";
 
@@ -65,11 +66,7 @@ export const ClipRow: React.FC<ClipRowProps> = ({
   const folderColor = folder?.color || "#8b87ff";
   const hasPreviewImage = Boolean(clip.storage_path || clip.og_image_url);
   const excerpt = clip.short_description?.trim() || clip.notes?.trim() || "";
-
-  const openUrl = () => {
-    if (!clip.url) return;
-    window.open(clip.url, "_blank", "noopener,noreferrer");
-  };
+  const safeUrl = sanitizeExternalUrl(clip.url);
 
   return (
     <div
@@ -96,14 +93,15 @@ export const ClipRow: React.FC<ClipRowProps> = ({
 
       {/* Title & Excerpt */}
       <div className="min-w-0 flex-1">
-        {clip.url ? (
-          <button
-            type="button"
-            onClick={openUrl}
+        {safeUrl ? (
+          <a
+            href={safeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
             className="block w-full text-left text-sm font-medium text-foreground hover:text-primary transition-colors truncate cursor-pointer"
           >
             {clip.title}
-          </button>
+          </a>
         ) : (
           <p className="text-sm font-medium text-foreground truncate">{clip.title}</p>
         )}
@@ -178,16 +176,17 @@ export const ClipRow: React.FC<ClipRowProps> = ({
           </button>
         )}
 
-        {clip.url && (
-          <button
-            type="button"
-            onClick={openUrl}
+        {safeUrl && (
+          <a
+            href={safeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
             className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors cursor-pointer"
             title={t.clips.actions.openLink}
             aria-label={t.clips.actions.openLink}
           >
             <ExternalLink className="size-3.5" />
-          </button>
+          </a>
         )}
 
         <button

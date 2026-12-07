@@ -3,6 +3,7 @@ import {
   extractHost,
   detectFirstUrl,
   isValidHttpUrl,
+  sanitizeExternalUrl,
   toLocalDateIso,
   buildClipToTaskPayload,
   buildLinkedTaskMap,
@@ -30,6 +31,15 @@ describe("Core utilities", () => {
     expect(isValidHttpUrl("http://localhost:5173")).toBe(true);
     expect(isValidHttpUrl("ftp://example.com")).toBe(false);
     expect(isValidHttpUrl("buy groceries")).toBe(false);
+  });
+
+  it("sanitizes external URLs to allow only http and https protocols", () => {
+    expect(sanitizeExternalUrl("https://youtube.com/watch?v=1")).toBe("https://youtube.com/watch?v=1");
+    expect(sanitizeExternalUrl("  http://localhost:5173/test  ")).toBe("http://localhost:5173/test");
+    expect(sanitizeExternalUrl("javascript:alert(1)")).toBeNull();
+    expect(sanitizeExternalUrl("data:text/html,hi")).toBeNull();
+    expect(sanitizeExternalUrl("ftp://example.com")).toBeNull();
+    expect(sanitizeExternalUrl(null)).toBeNull();
   });
 
   it("maps a clip to a task preserving URL, description, notes, and image", () => {

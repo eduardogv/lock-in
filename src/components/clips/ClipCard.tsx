@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import type { Clip, ClipKanbanStatus, Folder, Task } from "../../types/database";
+import { sanitizeExternalUrl } from "../../lib/utils";
 import { StorageImage } from "../common/StorageImage";
 import { useTranslation } from "../../i18n/LanguageContext";
 
@@ -65,11 +66,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
 
   const folderColor = folder?.color || "#8b87ff";
   const hasPreviewImage = Boolean(clip.storage_path || clip.og_image_url);
-
-  const openUrl = () => {
-    if (!clip.url) return;
-    window.open(clip.url, "_blank", "noopener,noreferrer");
-  };
+  const safeUrl = sanitizeExternalUrl(clip.url);
 
   return (
     <div
@@ -228,14 +225,15 @@ export const ClipCard: React.FC<ClipCardProps> = ({
       )}
 
       {/* Title */}
-      {clip.url ? (
-        <button
-          type="button"
-          onClick={openUrl}
+      {safeUrl ? (
+        <a
+          href={safeUrl}
+          target="_blank"
+          rel="noopener noreferrer"
           className="block w-full text-left text-xs font-semibold text-foreground hover:text-primary transition-colors line-clamp-2 leading-snug cursor-pointer"
         >
           {clip.title}
-        </button>
+        </a>
       ) : (
         <p className="text-xs font-semibold text-foreground line-clamp-2 leading-snug">
           {clip.title}
@@ -305,16 +303,17 @@ export const ClipCard: React.FC<ClipCardProps> = ({
             </button>
           )}
 
-          {clip.url && (
-            <button
-              type="button"
-              onClick={openUrl}
+          {safeUrl && (
+            <a
+              href={safeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors cursor-pointer"
               title={t.clips.actions.openLink}
             >
               <ExternalLink className="size-3 shrink-0" />
               <span>{t.common.open}</span>
-            </button>
+            </a>
           )}
 
           <button

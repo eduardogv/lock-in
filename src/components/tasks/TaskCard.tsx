@@ -11,7 +11,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import type { Task, Priority, TaskStatus } from "../../types/database";
-import { detectFirstUrl, extractHost } from "../../lib/utils";
+import { detectFirstUrl, extractHost, sanitizeExternalUrl } from "../../lib/utils";
 import { StorageImage } from "../common/StorageImage";
 import { useTranslation } from "../../i18n/LanguageContext";
 
@@ -55,7 +55,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({
   }, [menuOpen]);
 
   const detectedUrl = detectFirstUrl(task.description);
-  const urlHostname = extractHost(detectedUrl);
+  const safeUrl = sanitizeExternalUrl(detectedUrl);
+  const urlHostname = extractHost(safeUrl);
 
   const getPriorityBadge = (priority: Priority) => {
     switch (priority) {
@@ -176,19 +177,18 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             </p>
           )}
 
-          {detectedUrl && (
+          {safeUrl && (
             <div className="mt-1.5">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  window.open(detectedUrl, "_blank", "noopener,noreferrer");
-                }}
+              <a
+                href={safeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
                 className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface/80 hover:bg-surface-raised border border-border text-[11px] font-mono text-primary hover:underline max-w-full cursor-pointer"
               >
                 <ExternalLink className="size-3 shrink-0" />
-                <span className="truncate">{urlHostname || detectedUrl}</span>
-              </button>
+                <span className="truncate">{urlHostname || safeUrl}</span>
+              </a>
             </div>
           )}
 

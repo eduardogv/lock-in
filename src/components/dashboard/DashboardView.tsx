@@ -14,7 +14,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useTasks, useCreateTask, useUpdateTask } from "../../hooks/useTasks";
 import { useClips, useCreateClip, useConvertClipToTask } from "../../hooks/useClips";
 import { useCalendarEvents } from "../../hooks/useCalendarEvents";
-import { isValidHttpUrl, toLocalDateIso, buildLinkedTaskMap } from "../../lib/utils";
+import { isValidHttpUrl, toLocalDateIso, buildLinkedTaskMap, sanitizeExternalUrl } from "../../lib/utils";
 import { useTranslation } from "../../i18n/LanguageContext";
 
 interface DashboardViewProps {
@@ -305,6 +305,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
             <div className="space-y-2">
               {inboxClips.slice(0, 5).map((clip) => {
                 const linkedTask = linkedTaskByClipId.get(clip.id);
+                const safeUrl = sanitizeExternalUrl(clip.url);
                 return (
                   <div
                     key={clip.id}
@@ -342,15 +343,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
                         </button>
                       )}
 
-                      {clip.url && (
-                        <button
-                          type="button"
-                          onClick={() => window.open(clip.url!, "_blank", "noopener,noreferrer")}
+                      {safeUrl && (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/5 cursor-pointer"
                           title={t.clips.actions.openLink}
                         >
                           <ExternalLink className="size-3.5" />
-                        </button>
+                        </a>
                       )}
                     </div>
                   </div>

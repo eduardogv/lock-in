@@ -1,7 +1,7 @@
 import React from "react";
 import { Check, Calendar, Trash2, ExternalLink } from "lucide-react";
 import type { Task, Priority } from "../../types/database";
-import { detectFirstUrl } from "../../lib/utils";
+import { detectFirstUrl, sanitizeExternalUrl } from "../../lib/utils";
 import { useTranslation } from "../../i18n/LanguageContext";
 
 interface TaskRowProps {
@@ -21,7 +21,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
 }) => {
   const { t } = useTranslation();
   const isDone = task.status === "done";
-  const detectedUrl = detectFirstUrl(task.description);
+  const safeUrl = sanitizeExternalUrl(detectFirstUrl(task.description));
 
   const getPriorityDashColor = (p: Priority) => {
     switch (p) {
@@ -118,19 +118,18 @@ export const TaskRow: React.FC<TaskRowProps> = ({
             </span>
           )}
 
-          {detectedUrl && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                window.open(detectedUrl, "_blank", "noopener,noreferrer");
-              }}
+          {safeUrl && (
+            <a
+              href={safeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
               className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-surface transition-colors shrink-0 cursor-pointer"
               title={t.tasks.sheet.openLink}
               aria-label={t.tasks.sheet.openLink}
             >
               <ExternalLink className="size-3.5" />
-            </button>
+            </a>
           )}
 
           <button

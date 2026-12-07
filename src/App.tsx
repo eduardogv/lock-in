@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { queryClient } from "./lib/queryClient";
-import { isSupabaseConfigured } from "./lib/supabase";
+import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { LanguageProvider, useTranslation } from "./i18n/LanguageContext";
 import { TextSizeProvider } from "./context/TextSizeContext";
 import { ConfirmProvider } from "./context/ConfirmContext";
@@ -64,6 +64,48 @@ const AuthenticatedShell: React.FC = () => {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Recover iOS standalone WebView compositor & refresh Supabase session/queries after backgrounding
+  useEffect(() => {
+    let lastResumeAt = 0;
+
+    const handleResume = () => {
+      const now = Date.now();
+      if (now - lastResumeAt < 1500) return;
+      lastResumeAt = now;
+
+      requestAnimationFrame(() => {
+        const root = document.getElementById("root");
+        if (root) {
+          root.style.transform = "translateZ(0)";
+          void root.offsetHeight;
+          root.style.transform = "";
+        }
+      });
+
+      supabase.auth.getSession().catch(() => {});
+      queryClient.invalidateQueries();
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        handleResume();
+      }
+    };
+
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted || document.visibilityState === "visible") {
+        handleResume();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pageshow", onPageShow);
+    };
   }, []);
 
   return (

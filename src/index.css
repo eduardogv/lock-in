@@ -55,6 +55,13 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+html,
+body,
+#root {
+  background-color: #121216;
+  min-height: 100dvh;
+}
+
 /* Safe Area Utilities for iPhone PWA */
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);

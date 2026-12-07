@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import type { Task, Priority, TaskStatus } from "../../types/database";
 import { uploadMediaFile, removeMediaFile } from "../../lib/storage";
-import { detectFirstUrl } from "../../lib/utils";
+import { detectFirstUrl, sanitizeExternalUrl } from "../../lib/utils";
 import { useAuth } from "../../context/AuthContext";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { useConfirm } from "../../context/ConfirmContext";
@@ -100,6 +100,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
   const doneSubtasksCount = subtasks.filter((item) => item.status === "done").length;
   const parentTask = task.parent_id ? allTasks.find((item) => item.id === task.parent_id) : null;
   const detectedUrl = detectFirstUrl(description || task.description);
+  const safeUrl = sanitizeExternalUrl(detectedUrl);
   const hasImage = Boolean(task.image_storage_path || task.image_url);
   const isDone = status === "done";
 
@@ -369,22 +370,23 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
               </label>
             </div>
 
-            {detectedUrl && (
+            {safeUrl && (
               <div className="flex items-center justify-between p-3 rounded-xl bg-surface/70 border border-border gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <ExternalLink className="size-4 text-primary shrink-0" />
                   <span className="text-xs font-mono text-foreground truncate select-all">
-                    {detectedUrl}
+                    {safeUrl}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => window.open(detectedUrl, "_blank", "noopener,noreferrer")}
+                <a
+                  href={safeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="px-3 py-1.5 rounded-lg bg-primary/15 hover:bg-primary/25 text-primary text-xs font-medium shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>{t.tasks.sheet.openLink}</span>
                   <ExternalLink className="size-3" />
-                </button>
+                </a>
               </div>
             )}
 
