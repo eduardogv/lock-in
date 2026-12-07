@@ -20,6 +20,7 @@ import { useTranslation } from "../../i18n/LanguageContext";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useTextSize } from "../../context/TextSizeContext";
 import { SUPABASE_URL } from "../../lib/supabase";
+import { APP_VERSION } from "../../lib/version";
 import type { Language, TextSize } from "../../types/database";
 
 export const SettingsView: React.FC = () => {
@@ -404,6 +405,10 @@ export const SettingsView: React.FC = () => {
           </ol>
         </div>
       </section>
+
+      <footer className="pt-2 pb-4 text-center text-2xs font-mono text-subtle-foreground select-none">
+        Lock In v{APP_VERSION}
+      </footer>
     </div>
   );
 };
