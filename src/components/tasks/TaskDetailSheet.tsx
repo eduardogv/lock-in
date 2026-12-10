@@ -1,16 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   X,
   Trash2,
-  Calendar,
-  Signal,
-  Folder,
-  Hash,
   Image as ImageIcon,
   Plus,
   Check,
-  Circle,
-  Clock,
   ArrowUpLeft,
   ExternalLink,
 } from "lucide-react";
@@ -40,6 +34,34 @@ interface TaskDetailSheetProps {
   onOpenImage: (src: string) => void;
 }
 
+function getPriorityPillClass(priority: Priority): string {
+  switch (priority) {
+    case "urgent":
+      return "bg-rose-500/15 text-rose-300 border-rose-500/35";
+    case "high":
+      return "bg-amber-500/15 text-amber-300 border-amber-500/35";
+    case "medium":
+      return "bg-blue-500/15 text-blue-300 border-blue-500/35";
+    case "low":
+      return "bg-zinc-500/15 text-zinc-300 border-zinc-500/35";
+    default:
+      return "bg-surface-sunken text-muted-foreground border-border";
+  }
+}
+
+function getStatusDotClass(status: TaskStatus): string {
+  switch (status) {
+    case "in_progress":
+      return "bg-blue-400";
+    case "review":
+      return "bg-amber-400";
+    case "done":
+      return "bg-emerald-400";
+    default:
+      return "bg-zinc-400";
+  }
+}
+
 export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
   task,
   allTasks,
@@ -59,6 +81,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
   const { t } = useTranslation();
   const confirm = useConfirm();
   const { user } = useAuth();
+  const titleRef = useRef<HTMLTextAreaElement>(null);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -66,6 +89,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
   const [priority, setPriority] = useState<Priority>("none");
   const [dueDate, setDueDate] = useState("");
   const [dueTime, setDueTime] = useState("");
+  const [showTimeInput, setShowTimeInput] = useState(false);
   const [newSubtaskTitle, setNewSubtaskTitle] = useState("");
   const [isAddingTag, setIsAddingTag] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -78,10 +102,19 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
       setStatus(task.status || "todo");
       setPriority(task.priority || "none");
       setDueDate(task.due_date || "");
-      setDueTime(task.due_time ? task.due_time.slice(0, 5) : "");
+      const formattedTime = task.due_time ? task.due_time.slice(0, 5) : "";
+      setDueTime(formattedTime);
+      setShowTimeInput(Boolean(formattedTime));
       setIsAddingTag(false);
     }
   }, [task]);
+
+  useEffect(() => {
+    const el = titleRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [title, isOpen, task?.id]);
 
   useEffect(() => {
     if (variant === "inline" || !isOpen || !task) return;
@@ -163,90 +196,29 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
     <div
       className={
         variant === "inline"
-          ? "w-full liquid-lens-raised rounded-2xl border border-border-strong shadow-xl flex flex-col overflow-hidden max-h-[calc(100dvh-10rem)]"
-          : "w-full md:max-w-lg h-[92dvh] md:h-full rounded-t-2xl md:rounded-none bg-[#16161b] border-t md:border-t-0 md:border-l border-border-strong shadow-2xl flex flex-col overflow-hidden pb-safe"
+          ? "w-full liquid-lens-raised rounded-2xl border border-border-strong shadow-xl flex flex-col overflow-hidden max-h-[calc(100dvh-8.5rem)]"
+          : "w-full md:max-w-md max-h-[88dvh] md:h-full md:max-h-none rounded-t-2xl md:rounded-none bg-[#18181f] border-t md:border-t-0 md:border-l border-border-strong shadow-2xl flex flex-col overflow-hidden pb-safe"
       }
       onClick={(e) => e.stopPropagation()}
     >
-      {/* Header */}
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-5">
+      {variant === "drawer" && (
+        <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mt-2.5 md:hidden shrink-0" />
+      )}
+
+      {/* Minimalist Top Header */}
+      <div className="px-4 py-2.5 border-b border-border flex items-center justify-between gap-2 shrink-0">
         {parentTask ? (
           <button
             type="button"
             onClick={() => onOpenTask(parentTask)}
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-mono transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-mono transition-colors cursor-pointer min-w-0"
           >
-            <ArrowUpLeft className="size-3.5" />
-            <span className="truncate max-w-[220px]">{parentTask.title}</span>
+            <ArrowUpLeft className="size-3.5 shrink-0" />
+            <span className="truncate max-w-[200px]">{parentTask.title}</span>
           </button>
         ) : (
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
-            <Folder
-              className="size-3.5"
-              style={{ color: folderColor || undefined }}
-            />
-            <span className="text-foreground font-medium">
-              {folderName || t.tasks.sheet.inbox}
-            </span>
-          </div>
-        )}
-
-        {variant === "drawer" && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface transition-colors cursor-pointer"
-            aria-label={t.common.close}
-          >
-            <X className="size-4" />
-          </button>
-        )}
-      </div>
-
-        {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-6">
-          <div className="flex items-start gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                const nextStatus: TaskStatus = isDone ? "todo" : "done";
-                setStatus(nextStatus);
-                onUpdateTask(task.id, { status: nextStatus });
-              }}
-              className={`mt-1.5 size-5 sm:size-4 rounded-full border transition-all flex items-center justify-center shrink-0 cursor-pointer ${
-                isDone
-                  ? "bg-emerald-500 border-emerald-500 text-background"
-                  : status === "in_progress"
-                  ? "border-blue-400 bg-blue-400/10"
-                  : "border-muted-foreground/50 hover:border-foreground"
-              }`}
-              aria-label="Toggle task status"
-            >
-              {isDone && <Check className="size-3 stroke-[3]" />}
-            </button>
-
-            <textarea
-              rows={2}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              onBlur={() => {
-                if (title.trim() && title.trim() !== task.title) {
-                  onUpdateTask(task.id, { title: title.trim() });
-                }
-              }}
-              placeholder={t.tasks.modal.titlePlaceholder}
-              className={`w-full bg-transparent text-lg font-semibold text-foreground outline-none resize-none leading-snug tracking-tight ${
-                isDone ? "line-through text-muted-foreground decoration-muted-foreground/50" : ""
-              }`}
-            />
-          </div>
-
-          {/* Properties Grid */}
-          <div className="grid grid-cols-[7rem_1fr] items-center gap-y-3 gap-x-2 text-xs py-3 border-y border-border">
-            <span className="flex items-center gap-2 text-muted-foreground">
-              <Circle className="size-3.5" />
-              <span>{t.tasks.sheet.status}</span>
-            </span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className={`size-2 rounded-full shrink-0 ${getStatusDotClass(status)}`} />
             <select
               value={status}
               onChange={(e) => {
@@ -254,39 +226,97 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                 setStatus(next);
                 onUpdateTask(task.id, { status: next });
               }}
-              className="w-fit px-2.5 py-1.5 rounded-lg bg-surface border border-border text-xs text-foreground outline-none focus:border-primary cursor-pointer"
+              aria-label={t.tasks.sheet.status}
+              className="text-xs font-mono text-muted-foreground hover:text-foreground bg-transparent outline-none cursor-pointer"
             >
               <option value="todo">{t.tasks.statuses.todo}</option>
               <option value="in_progress">{t.tasks.statuses.in_progress}</option>
               <option value="review">{t.tasks.statuses.review}</option>
               <option value="done">{t.tasks.statuses.done}</option>
             </select>
+          </div>
+        )}
 
-            <span className="flex items-center gap-2 text-muted-foreground">
-              <Signal className="size-3.5" />
-              <span>{t.tasks.sheet.priority}</span>
-            </span>
-            <select
-              value={priority}
-              onChange={(e) => {
-                const next = e.target.value as Priority;
-                setPriority(next);
-                onUpdateTask(task.id, { priority: next });
-              }}
-              className="w-fit px-2.5 py-1.5 rounded-lg bg-surface border border-border text-xs text-foreground outline-none focus:border-primary cursor-pointer"
+        <div className="flex items-center gap-1.5 shrink-0">
+          <select
+            value={priority}
+            onChange={(e) => {
+              const next = e.target.value as Priority;
+              setPriority(next);
+              onUpdateTask(task.id, { priority: next });
+            }}
+            aria-label={t.tasks.sheet.priority}
+            className={`px-2 py-0.5 rounded-md border text-[11px] font-medium outline-none cursor-pointer ${getPriorityPillClass(
+              priority
+            )}`}
+          >
+            <option value="none">{t.tasks.priorities.none}</option>
+            <option value="low">{t.tasks.priorities.low}</option>
+            <option value="medium">{t.tasks.priorities.medium}</option>
+            <option value="high">{t.tasks.priorities.high}</option>
+            <option value="urgent">{t.tasks.priorities.urgent}</option>
+          </select>
+
+          {variant === "drawer" && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface transition-colors cursor-pointer"
+              aria-label={t.common.close}
             >
-              <option value="none">{t.tasks.priorities.none}</option>
-              <option value="low">{t.tasks.priorities.low}</option>
-              <option value="medium">{t.tasks.priorities.medium}</option>
-              <option value="high">{t.tasks.priorities.high}</option>
-              <option value="urgent">{t.tasks.priorities.urgent}</option>
-            </select>
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
+      </div>
 
-            <span className="flex items-center gap-2 text-muted-foreground">
-              <Calendar className="size-3.5" />
-              <span>{t.tasks.sheet.dueDate}</span>
-            </span>
-            <div className="flex items-center gap-2 flex-wrap">
+      {/* Scrollable Body */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
+        {/* Title Row */}
+        <div className="flex items-start gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              const nextStatus: TaskStatus = isDone ? "todo" : "done";
+              setStatus(nextStatus);
+              onUpdateTask(task.id, { status: nextStatus });
+            }}
+            className={`mt-0.5 size-[18px] sm:size-4 rounded-full border transition-colors flex items-center justify-center shrink-0 cursor-pointer ${
+              isDone
+                ? "bg-emerald-500 border-emerald-500 text-background"
+                : status === "in_progress"
+                ? "border-blue-400 bg-blue-400/10"
+                : "border-muted-foreground/50 hover:border-foreground"
+            }`}
+            aria-label="Toggle task status"
+          >
+            {isDone && <Check className="size-2.5 stroke-[3]" />}
+          </button>
+
+          <textarea
+            ref={titleRef}
+            rows={1}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={() => {
+              if (title.trim() && title.trim() !== task.title) {
+                onUpdateTask(task.id, { title: title.trim() });
+              }
+            }}
+            placeholder={t.tasks.modal.titlePlaceholder}
+            className={`w-full bg-transparent text-sm font-semibold text-foreground outline-none resize-none overflow-hidden leading-snug tracking-tight ${
+              isDone ? "line-through text-muted-foreground decoration-muted-foreground/50" : ""
+            }`}
+          />
+        </div>
+
+        {/* 2-Column Sunken Meta Tiles */}
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="p-2.5 rounded-xl bg-surface-sunken border border-border/80">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground/75">
+              {t.tasks.sheet.dueDate}
+            </div>
+            <div className="mt-1 flex items-center gap-1.5 flex-wrap">
               <input
                 type="date"
                 value={dueDate}
@@ -295,30 +325,58 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                   setDueDate(val);
                   onUpdateTask(task.id, { due_date: val || null });
                 }}
-                className="px-2.5 py-1 rounded-lg bg-surface border border-border text-xs text-foreground outline-none focus:border-primary font-mono"
+                aria-label={t.tasks.sheet.dueDate}
+                className="w-full min-w-0 bg-transparent text-xs font-mono text-foreground outline-none cursor-pointer"
               />
-              <input
-                type="time"
-                value={dueTime}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setDueTime(val);
-                  onUpdateTask(task.id, { due_time: val || null });
-                }}
-                aria-label={t.tasks.sheet.dueTime}
-                className="px-2.5 py-1 rounded-lg bg-surface border border-border text-xs text-foreground outline-none focus:border-primary font-mono"
-              />
+              {showTimeInput ? (
+                <div className="flex items-center gap-1 w-full">
+                  <input
+                    type="time"
+                    value={dueTime}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDueTime(val);
+                      onUpdateTask(task.id, { due_time: val || null });
+                    }}
+                    aria-label={t.tasks.sheet.dueTime}
+                    className="bg-transparent text-[11px] font-mono text-muted-foreground outline-none cursor-pointer"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDueTime("");
+                      setShowTimeInput(false);
+                      onUpdateTask(task.id, { due_time: null });
+                    }}
+                    className="text-muted-foreground/70 hover:text-foreground cursor-pointer"
+                    aria-label={t.common.close}
+                  >
+                    <X className="size-3" />
+                  </button>
+                </div>
+              ) : (
+                dueDate && (
+                  <button
+                    type="button"
+                    onClick={() => setShowTimeInput(true)}
+                    className="text-[10px] font-mono text-muted-foreground/70 hover:text-foreground cursor-pointer"
+                  >
+                    + {t.tasks.sheet.dueTime.toLowerCase()}
+                  </button>
+                )
+              )}
             </div>
+          </div>
 
-            <span className="flex items-center gap-2 text-muted-foreground">
-              <Hash className="size-3.5" />
-              <span>{t.tasks.sheet.tags}</span>
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="p-2.5 rounded-xl bg-surface-sunken border border-border/80">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground/75">
+              {t.tasks.sheet.tags}
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-1">
               {(task.tags || []).map((tag) => (
                 <span
                   key={tag}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface border border-border text-2xs font-mono text-muted-foreground"
+                  className="inline-flex items-center gap-0.5 text-[11px] font-mono text-[#a7a3ff]"
                 >
                   #{tag}
                   <button
@@ -328,7 +386,8 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                         tags: (task.tags || []).filter((item) => item !== tag),
                       })
                     }
-                    className="hover:text-foreground cursor-pointer"
+                    className="text-muted-foreground/60 hover:text-foreground cursor-pointer"
+                    aria-label={`${t.common.delete} ${tag}`}
                   >
                     <X className="size-2.5" />
                   </button>
@@ -336,7 +395,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
               ))}
 
               {isAddingTag ? (
-                <div className="w-44">
+                <div className="w-full mt-1">
                   <TagCombobox
                     autoFocus
                     hideBadges
@@ -356,139 +415,129 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddingTag(true)}
-                  className="px-2 py-0.5 rounded bg-surface/60 hover:bg-surface border border-dashed border-border text-2xs font-mono text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  className="text-[11px] font-mono text-muted-foreground/75 hover:text-foreground cursor-pointer"
                 >
                   {t.tasks.sheet.addTag}
                 </button>
               )}
             </div>
           </div>
+        </div>
 
-          {/* Description */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-foreground">
-                {t.tasks.sheet.description}
-              </span>
-              <label className="cursor-pointer flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
-                <ImageIcon className="size-3.5" />
-                <span>{isUploading ? t.tasks.sheet.uploading : t.tasks.sheet.attachImage}</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={isUploading}
-                  onChange={handleImageUpload}
-                  className="hidden"
-                />
-              </label>
-            </div>
-
-            {safeUrl && (
-              <div className="flex items-center justify-between p-3 rounded-xl bg-surface/70 border border-border gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <ExternalLink className="size-4 text-primary shrink-0" />
-                  <span className="text-xs font-mono text-foreground truncate select-all">
-                    {safeUrl}
-                  </span>
-                </div>
-                <a
-                  href={safeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-lg bg-primary/15 hover:bg-primary/25 text-primary text-xs font-medium shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <span>{t.tasks.sheet.openLink}</span>
-                  <ExternalLink className="size-3" />
-                </a>
-              </div>
-            )}
-
-            <textarea
-              rows={4}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              onBlur={() => {
-                if (description !== (task.description || "")) {
-                  onUpdateTask(task.id, { description: description || null });
-                }
-              }}
-              placeholder={t.tasks.sheet.descriptionPlaceholder}
-              className="w-full rounded-xl bg-[#131317] border border-border p-3 text-xs text-foreground placeholder:text-subtle-foreground leading-relaxed outline-none focus:border-primary/50 resize-none"
-            />
+        {/* Sleek URL Bar */}
+        {safeUrl && (
+          <div className="px-2.5 py-2 rounded-xl bg-surface-sunken border border-border/80 flex items-center justify-between gap-2 text-xs">
+            <span className="font-mono text-[11px] truncate text-[#a7a3ff] select-all">
+              {safeUrl}
+            </span>
+            <a
+              href={safeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-2 py-0.5 rounded-md bg-primary/20 hover:bg-primary/30 text-[#c4c1ff] text-[11px] font-medium shrink-0 inline-flex items-center gap-1"
+            >
+              <span>{t.common.open}</span>
+              <ExternalLink className="size-2.5" />
+            </a>
           </div>
+        )}
 
-          {/* Attachment */}
-          {hasImage && (
-            <div className="space-y-2">
-              <span className="text-xs font-semibold text-foreground">
+        {/* Sunken Description Box */}
+        <div className="rounded-xl bg-surface-sunken border border-border/80 focus-within:border-primary/45 transition-colors">
+          <textarea
+            rows={3}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            onBlur={() => {
+              if (description !== (task.description || "")) {
+                onUpdateTask(task.id, { description: description || null });
+              }
+            }}
+            placeholder={t.tasks.sheet.descriptionPlaceholder}
+            className="w-full bg-transparent px-3 pt-2.5 pb-1.5 text-xs text-foreground/90 placeholder:text-subtle-foreground leading-relaxed outline-none resize-none"
+          />
+          <div className="px-3 pb-2 flex items-center justify-end">
+            <label className="cursor-pointer inline-flex items-center gap-1 text-[11px] text-muted-foreground/70 hover:text-foreground transition-colors">
+              <ImageIcon className="size-3" />
+              <span>{isUploading ? t.tasks.sheet.uploading : t.tasks.sheet.attachImage}</span>
+              <input
+                type="file"
+                accept="image/*"
+                disabled={isUploading}
+                onChange={handleImageUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
+        </div>
+
+        {/* Attachment */}
+        {hasImage && (
+          <div className="relative rounded-xl overflow-hidden border border-border bg-surface-sunken">
+            <StorageImage
+              storagePath={task.image_storage_path}
+              fallbackUrl={task.image_url}
+              alt={task.title}
+              className="w-full h-auto max-h-56 object-cover"
+              onClick={onOpenImage}
+            />
+            <div className="px-2.5 py-1.5 flex items-center justify-between bg-surface/90 border-t border-border">
+              <span className="text-[11px] font-mono text-muted-foreground">
                 {t.tasks.sheet.attachments}
               </span>
-              <div className="relative rounded-2xl overflow-hidden border border-border max-w-sm bg-surface-sunken">
-                <StorageImage
-                  storagePath={task.image_storage_path}
-                  fallbackUrl={task.image_url}
-                  alt={task.title}
-                  className="w-full h-auto max-h-64 object-cover"
-                  onClick={onOpenImage}
-                />
-                <div className="p-2 flex items-center justify-between bg-surface/90 border-t border-border">
-                  <span className="text-2xs font-mono text-muted-foreground">
-                    {t.tasks.sheet.attachments}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleRemoveImage}
-                    className="p-1.5 rounded-lg text-muted-foreground hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                    title={t.tasks.sheet.removeAttachment}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={handleRemoveImage}
+                className="p-1 rounded-md text-muted-foreground hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                title={t.tasks.sheet.removeAttachment}
+                aria-label={t.tasks.sheet.removeAttachment}
+              >
+                <Trash2 className="size-3.5" />
+              </button>
             </div>
-          )}
+          </div>
+        )}
 
-          {/* Subtasks */}
-          {!task.parent_id && (
-            <div className="space-y-2 pt-2">
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {t.tasks.sheet.subtasks}
-                </span>
-                {subtasks.length > 0 && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground font-mono tabular-nums">
-                      {doneSubtasksCount}/{subtasks.length}
-                    </span>
-                    <div className="w-16 h-1.5 rounded-full bg-surface overflow-hidden border border-border">
-                      <div
-                        className="h-full bg-emerald-500 rounded-full transition-all duration-300"
-                        style={{
-                          width: `${(doneSubtasksCount / subtasks.length) * 100}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-
+        {/* Minimalist Subtasks */}
+        {!task.parent_id && (
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>{t.tasks.sheet.subtasks}</span>
               {subtasks.length > 0 && (
-                <ul className="flex flex-col space-y-1">
+                <span className="font-mono tabular-nums">
+                  {doneSubtasksCount}/{subtasks.length}
+                </span>
+              )}
+            </div>
+
+            {subtasks.length > 0 && (
+              <>
+                <div className="h-1.5 rounded-full bg-surface-sunken overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 rounded-full transition-all duration-300"
+                    style={{
+                      width: `${(doneSubtasksCount / subtasks.length) * 100}%`,
+                    }}
+                  />
+                </div>
+
+                <ul className="flex flex-col space-y-0.5">
                   {subtasks.map((sub) => {
                     const isSubDone = sub.status === "done";
                     return (
                       <li
                         key={sub.id}
-                        className="flex min-h-9 items-center gap-3 rounded-lg px-2 hover:bg-surface/50 transition-colors"
+                        className="flex min-h-8 items-center gap-2.5 rounded-lg px-2 hover:bg-surface-sunken/70 transition-colors"
                       >
                         <button
                           type="button"
                           onClick={() => onToggleSubtask(sub)}
-                          className={`size-4 rounded-full border transition-all flex items-center justify-center shrink-0 cursor-pointer ${
+                          className={`size-4 rounded-full border transition-colors flex items-center justify-center shrink-0 cursor-pointer ${
                             isSubDone
                               ? "bg-emerald-500 border-emerald-500 text-background"
                               : "border-muted-foreground/50 hover:border-foreground"
                           }`}
+                          aria-label={isSubDone ? "Mark incomplete" : "Mark complete"}
                         >
                           {isSubDone && <Check className="size-2.5 stroke-[3]" />}
                         </button>
@@ -496,7 +545,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenTask(sub)}
-                          className={`flex-1 cursor-pointer truncate text-left text-sm ${
+                          className={`flex-1 cursor-pointer truncate text-left text-xs ${
                             isSubDone
                               ? "text-muted-foreground line-through"
                               : "text-foreground hover:text-primary"
@@ -508,59 +557,62 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                         <button
                           type="button"
                           onClick={() => onDeleteTask(sub)}
-                          className="p-1.5 rounded-lg text-muted-foreground/70 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                          className="p-1 rounded-md text-muted-foreground/70 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
                           title={t.tasks.sheet.deleteSubtask}
                           aria-label={t.tasks.sheet.deleteSubtask}
                         >
-                          <Trash2 className="size-3.5" />
+                          <Trash2 className="size-3" />
                         </button>
                       </li>
                     );
                   })}
                 </ul>
-              )}
+              </>
+            )}
 
-              <div className="mt-1 flex h-9 items-center gap-3 px-2 rounded-lg bg-surface/40 border border-border/60">
-                <Plus className="size-4 text-muted-foreground shrink-0" />
-                <input
-                  type="text"
-                  value={newSubtaskTitle}
-                  onChange={(e) => setNewSubtaskTitle(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddSubtaskSubmit();
-                    }
-                  }}
-                  placeholder={t.tasks.sheet.addSubtask}
-                  className="flex-1 bg-transparent text-sm outline-none placeholder:text-subtle-foreground text-foreground"
-                />
-              </div>
+            <div className="flex h-8 items-center gap-2 px-2.5 rounded-lg bg-surface-sunken/70 border border-border/60">
+              <Plus className="size-3.5 text-muted-foreground shrink-0" />
+              <input
+                type="text"
+                value={newSubtaskTitle}
+                onChange={(e) => setNewSubtaskTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleAddSubtaskSubmit();
+                  }
+                }}
+                placeholder={t.tasks.sheet.addSubtask}
+                className="flex-1 bg-transparent text-xs outline-none placeholder:text-subtle-foreground text-foreground"
+              />
             </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="h-12 shrink-0 border-t border-border px-6 flex items-center justify-between text-2xs text-muted-foreground font-mono bg-[#141418]">
-          <span className="flex items-center gap-1.5">
-            <Clock className="size-3 text-muted-foreground/60" />
-            <span>
-              {t.tasks.sheet.createdAt}{" "}
-              {new Date(task.created_at).toLocaleDateString()}
-            </span>
-          </span>
-
-          <button
-            type="button"
-            disabled={isDeleting}
-            onClick={handleDelete}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-muted-foreground hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-          >
-            <Trash2 className="size-3.5" />
-            <span>{t.common.delete}</span>
-          </button>
-        </div>
+          </div>
+        )}
       </div>
+
+      {/* Minimalist Footer */}
+      <div className="px-4 py-2.5 border-t border-border flex items-center justify-between text-xs shrink-0">
+        <span className="inline-flex items-center gap-1.5 font-mono text-muted-foreground min-w-0">
+          <span
+            className="size-2 rounded-full shrink-0"
+            style={{ backgroundColor: folderColor || "#71717a" }}
+          />
+          <span className="truncate max-w-[160px]">
+            {folderName || t.tasks.sheet.inbox}
+          </span>
+        </span>
+
+        <button
+          type="button"
+          disabled={isDeleting}
+          onClick={handleDelete}
+          className="text-rose-400 hover:bg-rose-500/10 px-2 py-1 rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+        >
+          <Trash2 className="size-3.5" />
+          <span>{t.common.delete}</span>
+        </button>
+      </div>
+    </div>
   );
 
   if (variant === "inline") {

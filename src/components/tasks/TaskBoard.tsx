@@ -1,20 +1,10 @@
 import React, { useState, useMemo, useEffect } from "react";
-import {
-  Plus,
-  List,
-  Kanban,
-  ListTodo,
-  Search,
-  Loader2,
-  Eye,
-  EyeOff,
-  Folder as FolderIcon,
-} from "lucide-react";
-import type { Folder, Task, TaskStatus, Priority } from "../../types/database";
+import { Plus, List, Kanban, Loader2 } from "lucide-react";
+import type { Folder, Task, TaskStatus } from "../../types/database";
 import { useTasks, useCreateTask, useUpdateTask, useDeleteTask } from "../../hooks/useTasks";
 import { useFolders } from "../../hooks/useFolders";
 import { useClips } from "../../hooks/useClips";
-import { resolveTaskFolderId, toLocalDateIso } from "../../lib/utils";
+import { resolveTaskFolderId } from "../../lib/utils";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { TaskListView } from "./TaskListView";
 import { TaskKanbanBoard } from "./TaskKanbanBoard";
@@ -57,10 +47,7 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
   const [createModalStatus, setCreateModalStatus] = useState<TaskStatus>("todo");
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
 
-  const [search, setSearch] = useState("");
-  const [priorityFilter, setPriorityFilter] = useState<Priority | "all">("all");
   const [selectedFolderFilter, setSelectedFolderFilter] = useState<string>("all");
-  const [showDone, setShowDone] = useState(true);
 
   useEffect(() => {
     if (externalSelectedTask) {
@@ -110,37 +97,27 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
     }
   };
 
-  const metrics = useMemo(() => {
-    const openTasks = rootTasks.filter((item) => item.status !== "done");
-    const todayIso = toLocalDateIso(new Date());
-    const forToday = openTasks.filter((item) => item.due_date === todayIso).length;
-    const overdue = openTasks.filter((item) => item.due_date && item.due_date < todayIso).length;
-    return { open: openTasks.length, today: forToday, overdue };
-  }, [rootTasks]);
-
   const filteredTasks = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return rootTasks.filter((item) => {
-      if (priorityFilter !== "all" && item.priority !== priorityFilter) return false;
-      if (!showDone && viewMode === "list" && item.status === "done") return false;
-
       if (selectedFolderFilter === "unfiled") {
-        if (folderByTaskId.has(item.id)) return false;
-      } else if (selectedFolderFilter !== "all") {
-        if (folderByTaskId.get(item.id)?.id !== selectedFolderFilter) return false;
+        return !folderByTaskId.has(item.id);
       }
-
-      if (q) {
-        const matchTitle = item.title.toLowerCase().includes(q);
-        const matchDesc = item.description?.toLowerCase().includes(q) || false;
-        const matchTags = item.tags?.some((tag) => tag.toLowerCase().includes(q)) || false;
-        const matchFolder =
-          folderByTaskId.get(item.id)?.name.toLowerCase().includes(q) || false;
-        if (!matchTitle && !matchDesc && !matchTags && !matchFolder) return false;
+      if (selectedFolderFilter !== "all") {
+        return folderByTaskId.get(item.id)?.id === selectedFolderFilter;
       }
       return true;
     });
-  }, [rootTasks, search, priorityFilter, selectedFolderFilter, folderByTaskId, showDone, viewMode]);
+  }, [rootTasks, selectedFolderFilter, folderByTaskId]);
+
+  const unfiledCount = useMemo(
+    () => rootTasks.filter((tsk) => !folderByTaskId.has(tsk.id)).length,
+    [rootTasks, folderByTaskId]
+  );
+
+  const openCount = useMemo(
+    () => rootTasks.filter((item) => item.status !== "done").length,
+    [rootTasks]
+  );
 
   const selectedTask = useMemo(
     () => (selectedTaskId ? tasks.find((item) => item.id === selectedTaskId) || null : null),
@@ -231,46 +208,100 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-surface-raised border border-border flex items-center justify-center shadow-sm">
-            <ListTodo className="size-5 text-primary" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold tracking-tight text-foreground">{t.tasks.title}</h2>
-            <p className="text-xs text-muted-foreground font-mono">
-              {t.tasks.meta(metrics.open, metrics.today, metrics.overdue)}
-            </p>
-          </div>
-        </div>
+    <div className="space-y-3">
+      {/* Compact Top Bar: Folder Filter Pills + View Toggle + New Task */}
+      <div className="flex items-center justify-between gap-2">
+        {folders.length > 0 ? (
+          <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 flex-1 py-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setSelectedFolderFilter("all")}
+              className={`px-2.5 py-1 rounded-full border shrink-0 transition-colors cursor-pointer ${
+                selectedFolderFilter === "all"
+                  ? "bg-primary/20 border-primary/50 text-foreground font-medium"
+                  : "bg-surface/80 border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t.common.all} ({rootTasks.length})
+            </button>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="flex items-center p-1 rounded-xl bg-surface border border-border text-xs">
+            {folders.map((folder) => {
+              const count = rootTasks.filter(
+                (tsk) => folderByTaskId.get(tsk.id)?.id === folder.id
+              ).length;
+              const isSelected = selectedFolderFilter === folder.id;
+              return (
+                <button
+                  key={folder.id}
+                  type="button"
+                  onClick={() => setSelectedFolderFilter(folder.id)}
+                  className={`px-2.5 py-1 rounded-full border shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    isSelected
+                      ? "text-foreground font-medium"
+                      : "bg-surface/80 border-border text-muted-foreground hover:text-foreground"
+                  }`}
+                  style={{
+                    backgroundColor: isSelected ? `${folder.color}22` : undefined,
+                    borderColor: isSelected ? `${folder.color}80` : undefined,
+                  }}
+                >
+                  <span
+                    className="size-2 rounded-full shrink-0"
+                    style={{ backgroundColor: folder.color }}
+                  />
+                  <span>{folder.name}</span>
+                  <span className="text-[10px] opacity-70">({count})</span>
+                </button>
+              );
+            })}
+
+            {unfiledCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedFolderFilter("unfiled")}
+                className={`px-2.5 py-1 rounded-full border shrink-0 transition-colors cursor-pointer ${
+                  selectedFolderFilter === "unfiled"
+                    ? "bg-surface-raised border-border-strong text-foreground font-medium"
+                    : "bg-surface/80 border-border text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t.clips.unfiled} ({unfiledCount})
+              </button>
+            )}
+          </div>
+        ) : (
+          <span className="text-xs font-mono text-muted-foreground">
+            {openCount} {t.tasks.title.toLowerCase()}
+          </span>
+        )}
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center p-0.5 rounded-lg bg-surface border border-border text-[11px]">
             <button
               type="button"
               onClick={() => handleViewChange("list")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2 py-1 rounded-md transition-colors cursor-pointer ${
                 viewMode === "list"
-                  ? "bg-surface-raised text-foreground font-semibold shadow-sm"
+                  ? "bg-surface-raised text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               }`}
+              aria-label={t.tasks.viewList}
             >
               <List className="size-3.5" />
-              <span>{t.tasks.viewList}</span>
+              <span className="hidden sm:inline">{t.tasks.viewList}</span>
             </button>
             <button
               type="button"
               onClick={() => handleViewChange("kanban")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2 py-1 rounded-md transition-colors cursor-pointer ${
                 viewMode === "kanban"
-                  ? "bg-surface-raised text-foreground font-semibold shadow-sm"
+                  ? "bg-surface-raised text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               }`}
+              aria-label={t.tasks.viewKanban}
             >
               <Kanban className="size-3.5" />
-              <span>{t.tasks.viewKanban}</span>
+              <span className="hidden sm:inline">{t.tasks.viewKanban}</span>
             </button>
           </div>
 
@@ -280,111 +311,14 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
               setCreateModalStatus("todo");
               setIsCreateModalOpen(true);
             }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-background text-xs font-semibold shadow-md transition-all cursor-pointer"
+            className="h-7 px-2 sm:px-2.5 rounded-lg bg-primary/15 hover:bg-primary/25 border border-primary/35 text-primary text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
+            aria-label={t.tasks.addTask}
           >
-            <Plus className="size-4" />
-            <span>{t.tasks.addTask}</span>
+            <Plus className="size-3.5" />
+            <span className="hidden sm:inline">{t.tasks.addTask}</span>
           </button>
         </div>
       </div>
-
-      {/* Filters Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 liquid-lens p-3 rounded-xl">
-        <div className="relative flex-1">
-          <Search className="size-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t.tasks.searchPlaceholder}
-            className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-background border border-border text-xs text-foreground placeholder:text-subtle-foreground outline-none focus:border-primary/60"
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <select
-            value={priorityFilter}
-            onChange={(e) => setPriorityFilter(e.target.value as Priority | "all")}
-            className="px-3 py-1.5 rounded-lg bg-background border border-border text-xs text-foreground outline-none focus:border-primary/60 cursor-pointer"
-          >
-            <option value="all">{t.tasks.priorityAll}</option>
-            <option value="urgent">{t.tasks.priorities.urgent}</option>
-            <option value="high">{t.tasks.priorities.high}</option>
-            <option value="medium">{t.tasks.priorities.medium}</option>
-            <option value="low">{t.tasks.priorities.low}</option>
-            <option value="none">{t.tasks.priorities.none}</option>
-          </select>
-
-          <button
-            type="button"
-            onClick={() => setShowDone((prev) => !prev)}
-            className={`px-3 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
-              showDone
-                ? "bg-surface border-border text-foreground"
-                : "bg-background border-border text-muted-foreground"
-            }`}
-          >
-            {showDone ? <Eye className="size-3.5 text-primary" /> : <EyeOff className="size-3.5" />}
-            <span>{showDone ? t.tasks.hideDone : t.tasks.showDone}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Folder Filter Pills (touch-friendly horizontal scroll on iPhone + desktop) */}
-      {folders.length > 0 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-          <button
-            type="button"
-            onClick={() => setSelectedFolderFilter("all")}
-            className={`px-3 py-1.5 rounded-full border shrink-0 transition-all cursor-pointer ${
-              selectedFolderFilter === "all"
-                ? "bg-primary/20 border-primary text-foreground font-medium"
-                : "border-border text-muted-foreground hover:text-foreground bg-surface"
-            }`}
-          >
-            {t.common.all} ({rootTasks.length})
-          </button>
-
-          {folders.map((folder) => {
-            const count = rootTasks.filter(
-              (tsk) => folderByTaskId.get(tsk.id)?.id === folder.id
-            ).length;
-            const isSelected = selectedFolderFilter === folder.id;
-            return (
-              <button
-                key={folder.id}
-                type="button"
-                onClick={() => setSelectedFolderFilter(folder.id)}
-                className={`px-3 py-1.5 rounded-full border shrink-0 flex items-center gap-1.5 transition-all cursor-pointer ${
-                  isSelected
-                    ? "text-foreground font-medium"
-                    : "border-border text-muted-foreground hover:text-foreground bg-surface"
-                }`}
-                style={{
-                  backgroundColor: isSelected ? `${folder.color}25` : undefined,
-                  borderColor: isSelected ? folder.color : undefined,
-                }}
-              >
-                <FolderIcon className="size-3 shrink-0" style={{ color: folder.color }} />
-                <span>{folder.name}</span>
-                <span className="text-[10px] opacity-70">({count})</span>
-              </button>
-            );
-          })}
-
-          <button
-            type="button"
-            onClick={() => setSelectedFolderFilter("unfiled")}
-            className={`px-3 py-1.5 rounded-full border shrink-0 transition-all cursor-pointer ${
-              selectedFolderFilter === "unfiled"
-                ? "bg-surface-raised border-border-strong text-foreground font-medium"
-                : "border-border text-muted-foreground hover:text-foreground bg-surface"
-            }`}
-          >
-            {t.clips.unfiled} ({rootTasks.filter((tsk) => !folderByTaskId.has(tsk.id)).length})
-          </button>
-        </div>
-      )}
 
       {/* Content */}
       {isLoading ? (
@@ -393,18 +327,14 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
           <span>{t.common.loading}</span>
         </div>
       ) : viewMode === "list" ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* Left: Compact Task List */}
           <div className="lg:col-span-7 min-w-0">
             <TaskListView
               tasks={filteredTasks}
-              allTasks={tasks}
-              showDone={showDone}
               selectedTaskId={activeDesktopTask?.id ?? null}
-              folderByTaskId={folderByTaskId}
               onToggleStatus={handleToggleStatus}
               onOpenTask={handleOpenTask}
-              onDeleteTask={handleDeleteTask}
               onQuickCreate={handleQuickCreate}
             />
           </div>

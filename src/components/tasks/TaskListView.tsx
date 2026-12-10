@@ -1,18 +1,14 @@
 import React, { useState } from "react";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
-import type { Folder, Task, TaskStatus } from "../../types/database";
+import type { Task, TaskStatus } from "../../types/database";
 import { TaskRow } from "./TaskRow";
 import { useTranslation } from "../../i18n/LanguageContext";
 
 interface TaskListViewProps {
   tasks: Task[];
-  allTasks: Task[];
-  showDone: boolean;
   selectedTaskId?: string | null;
-  folderByTaskId?: Map<string, Folder>;
   onToggleStatus: (task: Task) => void;
   onOpenTask: (task: Task) => void;
-  onDeleteTask: (task: Task) => void;
   onQuickCreate: (title: string, status: TaskStatus) => void;
 }
 
@@ -25,13 +21,9 @@ const GROUP_ORDER: { status: TaskStatus; dotClass: string }[] = [
 
 export const TaskListView: React.FC<TaskListViewProps> = ({
   tasks,
-  allTasks,
-  showDone,
   selectedTaskId,
-  folderByTaskId,
   onToggleStatus,
   onOpenTask,
-  onDeleteTask,
   onQuickCreate,
 }) => {
   const { t } = useTranslation();
@@ -43,18 +35,13 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
   });
   const [inlineInput, setInlineInput] = useState("");
 
-  const visibleGroups = GROUP_ORDER.filter((g) => showDone || g.status !== "done");
-
-  const getSubtaskCounts = (taskId: string) => {
-    const children = allTasks.filter((item) => item.parent_id === taskId);
-    return {
-      total: children.length,
-      done: children.filter((c) => c.status === "done").length,
-    };
-  };
+  const nonEmptyGroups = GROUP_ORDER.filter((g) =>
+    tasks.some((item) => item.status === g.status)
+  );
+  const singleGroup = nonEmptyGroups.length === 1;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Quick inline add bar */}
       <form
         onSubmit={(e) => {
@@ -64,15 +51,15 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
           onQuickCreate(trimmed, "todo");
           setInlineInput("");
         }}
-        className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl liquid-lens"
+        className="flex items-center gap-2 px-3.5 py-2 rounded-xl liquid-lens"
       >
-        <Plus className="size-4 text-primary shrink-0" />
+        <Plus className="size-3.5 text-primary shrink-0" />
         <input
           type="text"
           value={inlineInput}
           onChange={(e) => setInlineInput(e.target.value)}
           placeholder={t.dashboard.quickCapturePlaceholderTask}
-          className="flex-1 bg-transparent text-sm text-foreground placeholder:text-subtle-foreground outline-none"
+          className="flex-1 bg-transparent text-xs text-foreground placeholder:text-subtle-foreground outline-none"
         />
       </form>
 
@@ -81,9 +68,8 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
           {t.tasks.emptyState}
         </div>
       ) : (
-        visibleGroups.map((group) => {
+        nonEmptyGroups.map((group) => {
           const groupTasks = tasks.filter((item) => item.status === group.status);
-          if (groupTasks.length === 0) return null;
           const isCollapsed = collapsed[group.status];
 
           return (
@@ -93,36 +79,37 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
                 onClick={() =>
                   setCollapsed((prev) => ({ ...prev, [group.status]: !prev[group.status] }))
                 }
-                className="w-full flex items-center justify-between px-4 py-3 bg-surface-sunken/40 hover:bg-surface-sunken/70 transition-colors cursor-pointer"
+                className={`${
+                  singleGroup ? "hidden lg:flex" : "flex"
+                } w-full items-center justify-between px-3.5 py-2 bg-surface-sunken/50 hover:bg-surface-sunken/70 transition-colors cursor-pointer text-xs font-semibold`}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
                   {isCollapsed ? (
-                    <ChevronRight className="size-4 text-muted-foreground" />
+                    <ChevronRight className="size-3.5 text-muted-foreground" />
                   ) : (
-                    <ChevronDown className="size-4 text-muted-foreground" />
+                    <ChevronDown className="size-3.5 text-muted-foreground" />
                   )}
                   <span className={`size-2 rounded-full ${group.dotClass}`} />
-                  <span className="text-xs font-semibold text-foreground">
-                    {t.tasks.statuses[group.status]}
-                  </span>
+                  <span className="text-foreground">{t.tasks.statuses[group.status]}</span>
                 </div>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface border border-border text-muted-foreground">
+                <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-surface border border-border text-muted-foreground">
                   {groupTasks.length}
                 </span>
               </button>
 
-              {!isCollapsed && (
-                <div className="p-2 divide-y divide-border/50">
+              {(!isCollapsed || singleGroup) && (
+                <div
+                  className={`p-1.5 divide-y divide-border/50 ${
+                    isCollapsed && singleGroup ? "lg:hidden" : ""
+                  }`}
+                >
                   {groupTasks.map((task) => (
                     <TaskRow
                       key={task.id}
                       task={task}
                       isSelected={selectedTaskId === task.id}
-                      folder={folderByTaskId?.get(task.id)}
-                      subtaskCount={getSubtaskCounts(task.id)}
                       onToggleStatus={onToggleStatus}
                       onOpen={onOpenTask}
-                      onDelete={onDeleteTask}
                     />
                   ))}
                 </div>
