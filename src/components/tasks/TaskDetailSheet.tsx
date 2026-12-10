@@ -333,7 +333,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
             onUpdateTask(task.id, { priority: next });
           }}
           aria-label={t.tasks.sheet.priority}
-          className={`px-2 py-0.5 rounded-md border text-2xs font-medium outline-none cursor-pointer ${getPriorityPillClass(
+          className={`px-2 py-0.5 rounded-md border text-[11px] font-medium outline-none cursor-pointer ${getPriorityPillClass(
             priority
           )}`}
         >
@@ -404,7 +404,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
               setStatus(nextStatus);
               onUpdateTask(task.id, { status: nextStatus });
             }}
-            className={`mt-1 size-[18px] sm:size-4 rounded-full border transition-colors flex items-center justify-center shrink-0 cursor-pointer ${
+            className={`mt-0.5 size-[18px] sm:size-4 rounded-full border transition-colors flex items-center justify-center shrink-0 cursor-pointer ${
               isDone
                 ? "bg-emerald-500 border-emerald-500 text-background"
                 : status === "in_progress"
@@ -427,7 +427,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
               }
             }}
             placeholder={t.tasks.modal.titlePlaceholder}
-            className={`w-full bg-transparent text-base font-semibold text-foreground outline-none resize-none overflow-hidden leading-snug tracking-tight ${
+            className={`w-full bg-transparent text-sm font-semibold text-foreground outline-none resize-none overflow-hidden leading-snug tracking-tight ${
               isDone ? "line-through text-muted-foreground decoration-muted-foreground/50" : ""
             }`}
           />
@@ -436,7 +436,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
         {/* 2-Column Sunken Meta Tiles */}
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="p-2.5 rounded-xl bg-surface-sunken border border-border/80">
-            <div className="text-2xs font-mono uppercase tracking-wider text-muted-foreground/75">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground/75">
               {t.tasks.sheet.dueDate}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap">
@@ -462,7 +462,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                       onUpdateTask(task.id, { due_time: val || null });
                     }}
                     aria-label={t.tasks.sheet.dueTime}
-                    className="bg-transparent text-2xs font-mono text-muted-foreground outline-none cursor-pointer"
+                    className="bg-transparent text-[11px] font-mono text-muted-foreground outline-none cursor-pointer"
                   />
                   <button
                     type="button"
@@ -482,7 +482,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowTimeInput(true)}
-                    className="text-2xs font-mono text-muted-foreground/70 hover:text-foreground cursor-pointer"
+                    className="text-[10px] font-mono text-muted-foreground/70 hover:text-foreground cursor-pointer"
                   >
                     + {t.tasks.sheet.dueTime.toLowerCase()}
                   </button>
@@ -492,14 +492,14 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
           </div>
 
           <div className="p-2.5 rounded-xl bg-surface-sunken border border-border/80">
-            <div className="text-2xs font-mono uppercase tracking-wider text-muted-foreground/75">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground/75">
               {t.tasks.sheet.tags}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-1">
               {(task.tags || []).map((tag) => (
                 <span
                   key={tag}
-                  className="inline-flex items-center gap-0.5 text-2xs font-mono text-[#a7a3ff]"
+                  className="inline-flex items-center gap-0.5 text-[11px] font-mono text-[#a7a3ff]"
                 >
                   #{tag}
                   <button
@@ -538,7 +538,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddingTag(true)}
-                  className="text-2xs font-mono text-muted-foreground/75 hover:text-foreground cursor-pointer"
+                  className="text-[11px] font-mono text-muted-foreground/75 hover:text-foreground cursor-pointer"
                 >
                   {t.tasks.sheet.addTag}
                 </button>
@@ -550,14 +550,14 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
         {/* Sleek URL Bar */}
         {safeUrl && (
           <div className="px-2.5 py-2 rounded-xl bg-surface-sunken border border-border/80 flex items-center justify-between gap-2 text-xs">
-            <span className="font-mono text-2xs truncate text-[#a7a3ff] select-all">
+            <span className="font-mono text-[11px] truncate text-[#a7a3ff] select-all">
               {safeUrl}
             </span>
             <a
               href={safeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-2 py-0.5 rounded-md bg-primary/20 hover:bg-primary/30 text-[#c4c1ff] text-2xs font-medium shrink-0 inline-flex items-center gap-1"
+              className="px-2 py-0.5 rounded-md bg-primary/20 hover:bg-primary/30 text-[#c4c1ff] text-[11px] font-medium shrink-0 inline-flex items-center gap-1"
             >
               <span>{t.common.open}</span>
               <ExternalLink className="size-2.5" />
@@ -580,7 +580,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
             className="w-full bg-transparent px-3 pt-2.5 pb-1.5 text-xs text-foreground/90 placeholder:text-subtle-foreground leading-relaxed outline-none resize-none"
           />
           <div className="px-3 pb-2 flex items-center justify-end">
-            <label className="cursor-pointer inline-flex items-center gap-1 text-2xs text-muted-foreground/70 hover:text-foreground transition-colors">
+            <label className="cursor-pointer inline-flex items-center gap-1 text-[11px] text-muted-foreground/70 hover:text-foreground transition-colors">
               <ImageIcon className="size-3" />
               <span>{isUploading ? t.tasks.sheet.uploading : t.tasks.sheet.attachImage}</span>
               <input
@@ -605,7 +605,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
               onClick={onOpenImage}
             />
             <div className="px-2.5 py-1.5 flex items-center justify-between bg-surface/90 border-t border-border">
-              <span className="text-2xs font-mono text-muted-foreground">
+              <span className="text-[11px] font-mono text-muted-foreground">
                 {t.tasks.sheet.attachments}
               </span>
               <button

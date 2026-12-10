@@ -10,23 +10,23 @@
   }
 }
 
-/* Global Font Scaling (120% CSS root = new 100% Normal baseline) */
+/* Global Font Scaling */
 html {
-  font-size: var(--app-font-scale, 120%);
+  font-size: var(--app-font-scale, 100%);
   transition: font-size 0.15s ease-out;
   background-color: #121216;
 }
 html[data-text-size="normal"] {
-  --app-font-scale: 120%;
+  --app-font-scale: 100%;
 }
 html[data-text-size="comfortable"] {
-  --app-font-scale: 130%;
+  --app-font-scale: 110%;
 }
 html[data-text-size="large"] {
-  --app-font-scale: 140%;
+  --app-font-scale: 120%;
 }
 html[data-text-size="xlarge"] {
-  --app-font-scale: 150%;
+  --app-font-scale: 130%;
 }
 
 :root {

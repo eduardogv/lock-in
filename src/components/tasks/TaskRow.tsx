@@ -80,7 +80,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
 
       <div className="min-w-0 flex-1">
         <p
-          className={`text-sm lg:text-[0.8125rem] font-medium truncate leading-snug ${
+          className={`text-[13px] lg:text-xs font-medium truncate leading-snug ${
             isDone
               ? "line-through text-muted-foreground"
               : "text-foreground"
@@ -90,7 +90,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
         </p>
 
         {(urlHost || task.due_date) && (
-          <div className="flex lg:hidden items-center gap-2 mt-0.5 text-2xs font-mono text-muted-foreground">
+          <div className="flex lg:hidden items-center gap-2 mt-0.5 text-[11px] font-mono text-muted-foreground">
             {urlHost && <span className="text-[#a7a3ff] truncate">{urlHost}</span>}
             {task.due_date && <span className="shrink-0">{task.due_date}</span>}
           </div>
@@ -106,13 +106,13 @@ export const TaskRow: React.FC<TaskRowProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="text-2xs font-mono px-1.5 py-0.5 rounded bg-surface-sunken border border-border text-primary hover:border-primary/50 transition-colors shrink-0 max-w-[130px] truncate"
+              className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-surface-sunken border border-border text-primary hover:border-primary/50 transition-colors shrink-0 max-w-[130px] truncate"
             >
               {urlHost}
             </a>
           )}
           {task.due_date && (
-            <span className="text-2xs font-mono text-muted-foreground shrink-0">
+            <span className="text-[11px] font-mono text-muted-foreground shrink-0">
               {task.due_date}
             </span>
           )}
