@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
-import type { Task, TaskStatus } from "../../types/database";
+import type { Folder, Task, TaskStatus } from "../../types/database";
 import { TaskRow } from "./TaskRow";
 import { useTranslation } from "../../i18n/LanguageContext";
 
@@ -8,6 +8,8 @@ interface TaskListViewProps {
   tasks: Task[];
   allTasks: Task[];
   showDone: boolean;
+  selectedTaskId?: string | null;
+  folderByTaskId?: Map<string, Folder>;
   onToggleStatus: (task: Task) => void;
   onOpenTask: (task: Task) => void;
   onDeleteTask: (task: Task) => void;
@@ -25,6 +27,8 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
   tasks,
   allTasks,
   showDone,
+  selectedTaskId,
+  folderByTaskId,
   onToggleStatus,
   onOpenTask,
   onDeleteTask,
@@ -113,6 +117,8 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
                     <TaskRow
                       key={task.id}
                       task={task}
+                      isSelected={selectedTaskId === task.id}
+                      folder={folderByTaskId?.get(task.id)}
                       subtaskCount={getSubtaskCounts(task.id)}
                       onToggleStatus={onToggleStatus}
                       onOpen={onOpenTask}

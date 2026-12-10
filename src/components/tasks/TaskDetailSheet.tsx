@@ -28,6 +28,9 @@ interface TaskDetailSheetProps {
   allTasks: Task[];
   availableTags: string[];
   isOpen: boolean;
+  variant?: "drawer" | "inline";
+  folderName?: string | null;
+  folderColor?: string | null;
   onClose: () => void;
   onUpdateTask: (id: string, updates: Partial<Task>) => Promise<void>;
   onDeleteTask: (task: Task) => Promise<void>;
@@ -42,6 +45,9 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
   allTasks,
   availableTags,
   isOpen,
+  variant = "drawer",
+  folderName,
+  folderColor,
   onClose,
   onUpdateTask,
   onDeleteTask,
@@ -78,7 +84,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
   }, [task]);
 
   useEffect(() => {
-    if (!isOpen || !task) return;
+    if (variant === "inline" || !isOpen || !task) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (title.trim() && title !== task.title) {
@@ -92,7 +98,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose, title, description, task, onUpdateTask]);
+  }, [variant, isOpen, onClose, title, description, task, onUpdateTask]);
 
   if (!isOpen || !task) return null;
 
@@ -153,33 +159,39 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
     }
   };
 
-  return (
+  const panelContent = (
     <div
-      className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end bg-black/65 backdrop-blur-sm"
-      onClick={onClose}
+      className={
+        variant === "inline"
+          ? "w-full liquid-lens-raised rounded-2xl border border-border-strong shadow-xl flex flex-col overflow-hidden max-h-[calc(100dvh-10rem)]"
+          : "w-full md:max-w-lg h-[92dvh] md:h-full rounded-t-2xl md:rounded-none bg-[#16161b] border-t md:border-t-0 md:border-l border-border-strong shadow-2xl flex flex-col overflow-hidden pb-safe"
+      }
+      onClick={(e) => e.stopPropagation()}
     >
-      <div
-        className="w-full md:max-w-lg h-[92dvh] md:h-full rounded-t-2xl md:rounded-none bg-[#16161b] border-t md:border-t-0 md:border-l border-border-strong shadow-2xl flex flex-col overflow-hidden pb-safe"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-5">
-          {parentTask ? (
-            <button
-              type="button"
-              onClick={() => onOpenTask(parentTask)}
-              className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-mono transition-colors cursor-pointer"
-            >
-              <ArrowUpLeft className="size-3.5" />
-              <span className="truncate max-w-[220px]">{parentTask.title}</span>
-            </button>
-          ) : (
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
-              <Folder className="size-3.5 text-muted-foreground/70" />
-              <span className="text-foreground font-medium">{t.tasks.sheet.inbox}</span>
-            </div>
-          )}
+      {/* Header */}
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-5">
+        {parentTask ? (
+          <button
+            type="button"
+            onClick={() => onOpenTask(parentTask)}
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-mono transition-colors cursor-pointer"
+          >
+            <ArrowUpLeft className="size-3.5" />
+            <span className="truncate max-w-[220px]">{parentTask.title}</span>
+          </button>
+        ) : (
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
+            <Folder
+              className="size-3.5"
+              style={{ color: folderColor || undefined }}
+            />
+            <span className="text-foreground font-medium">
+              {folderName || t.tasks.sheet.inbox}
+            </span>
+          </div>
+        )}
 
+        {variant === "drawer" && (
           <button
             type="button"
             onClick={onClose}
@@ -188,7 +200,8 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
           >
             <X className="size-4" />
           </button>
-        </div>
+        )}
+      </div>
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-6">
@@ -548,6 +561,18 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
           </button>
         </div>
       </div>
+  );
+
+  if (variant === "inline") {
+    return panelContent;
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end bg-black/65 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      {panelContent}
     </div>
   );
 };

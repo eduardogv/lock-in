@@ -1,8 +1,20 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { Plus, List, Kanban, ListTodo, Search, Loader2, Eye, EyeOff } from "lucide-react";
-import type { Task, TaskStatus, Priority } from "../../types/database";
+import {
+  Plus,
+  List,
+  Kanban,
+  ListTodo,
+  Search,
+  Loader2,
+  Eye,
+  EyeOff,
+  Folder as FolderIcon,
+} from "lucide-react";
+import type { Folder, Task, TaskStatus, Priority } from "../../types/database";
 import { useTasks, useCreateTask, useUpdateTask, useDeleteTask } from "../../hooks/useTasks";
-import { toLocalDateIso } from "../../lib/utils";
+import { useFolders } from "../../hooks/useFolders";
+import { useClips } from "../../hooks/useClips";
+import { resolveTaskFolderId, toLocalDateIso } from "../../lib/utils";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { TaskListView } from "./TaskListView";
 import { TaskKanbanBoard } from "./TaskKanbanBoard";
@@ -23,6 +35,8 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
 }) => {
   const { t } = useTranslation();
   const { data: tasks = [], isLoading } = useTasks();
+  const { data: folders = [] } = useFolders();
+  const { data: clips = [] } = useClips();
   const createTask = useCreateTask();
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
@@ -38,17 +52,20 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
   });
 
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [createModalStatus, setCreateModalStatus] = useState<TaskStatus>("todo");
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
   const [priorityFilter, setPriorityFilter] = useState<Priority | "all">("all");
+  const [selectedFolderFilter, setSelectedFolderFilter] = useState<string>("all");
   const [showDone, setShowDone] = useState(true);
 
   useEffect(() => {
     if (externalSelectedTask) {
       setSelectedTaskId(externalSelectedTask.id);
+      setIsDrawerOpen(true);
       onClearExternalSelectedTask?.();
     }
   }, [externalSelectedTask, onClearExternalSelectedTask]);
@@ -60,13 +77,32 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
     }
   }, [externalCreateTrigger]);
 
-  const selectedTask = useMemo(
-    () => (selectedTaskId ? tasks.find((item) => item.id === selectedTaskId) || null : null),
-    [tasks, selectedTaskId]
-  );
+  const folderById = useMemo(() => new Map(folders.map((f) => [f.id, f])), [folders]);
+
+  const folderByTaskId = useMemo(() => {
+    const clipFolderById = new Map<string, string | null>(
+      clips.map((c) => [c.id, c.folder_id])
+    );
+    const folderIdByLowerName = new Map<string, string>(
+      folders.map((f) => [f.name.trim().toLowerCase(), f.id])
+    );
+    const map = new Map<string, Folder>();
+    for (const task of tasks) {
+      if (task.parent_id) continue;
+      const folderId = resolveTaskFolderId(task, clipFolderById, folderIdByLowerName);
+      if (folderId) {
+        const folder = folderById.get(folderId);
+        if (folder) map.set(task.id, folder);
+      }
+    }
+    return map;
+  }, [tasks, clips, folders, folderById]);
+
+  const rootTasks = useMemo(() => tasks.filter((item) => !item.parent_id), [tasks]);
 
   const handleViewChange = (mode: "list" | "kanban") => {
     setViewMode(mode);
+    setIsDrawerOpen(false);
     try {
       localStorage.setItem("lockin_tasks_view", mode);
     } catch {
@@ -75,28 +111,58 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
   };
 
   const metrics = useMemo(() => {
-    const rootTasks = tasks.filter((item) => !item.parent_id && item.status !== "done");
+    const openTasks = rootTasks.filter((item) => item.status !== "done");
     const todayIso = toLocalDateIso(new Date());
-    const forToday = rootTasks.filter((item) => item.due_date === todayIso).length;
-    const overdue = rootTasks.filter((item) => item.due_date && item.due_date < todayIso).length;
-    return { open: rootTasks.length, today: forToday, overdue };
-  }, [tasks]);
+    const forToday = openTasks.filter((item) => item.due_date === todayIso).length;
+    const overdue = openTasks.filter((item) => item.due_date && item.due_date < todayIso).length;
+    return { open: openTasks.length, today: forToday, overdue };
+  }, [rootTasks]);
 
   const filteredTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return tasks.filter((item) => {
-      if (item.parent_id) return false;
+    return rootTasks.filter((item) => {
       if (priorityFilter !== "all" && item.priority !== priorityFilter) return false;
       if (!showDone && viewMode === "list" && item.status === "done") return false;
+
+      if (selectedFolderFilter === "unfiled") {
+        if (folderByTaskId.has(item.id)) return false;
+      } else if (selectedFolderFilter !== "all") {
+        if (folderByTaskId.get(item.id)?.id !== selectedFolderFilter) return false;
+      }
+
       if (q) {
         const matchTitle = item.title.toLowerCase().includes(q);
         const matchDesc = item.description?.toLowerCase().includes(q) || false;
         const matchTags = item.tags?.some((tag) => tag.toLowerCase().includes(q)) || false;
-        if (!matchTitle && !matchDesc && !matchTags) return false;
+        const matchFolder =
+          folderByTaskId.get(item.id)?.name.toLowerCase().includes(q) || false;
+        if (!matchTitle && !matchDesc && !matchTags && !matchFolder) return false;
       }
       return true;
     });
-  }, [tasks, search, priorityFilter, showDone, viewMode]);
+  }, [rootTasks, search, priorityFilter, selectedFolderFilter, folderByTaskId, showDone, viewMode]);
+
+  const selectedTask = useMemo(
+    () => (selectedTaskId ? tasks.find((item) => item.id === selectedTaskId) || null : null),
+    [tasks, selectedTaskId]
+  );
+
+  // On desktop List view (Master-Detail), always keep a visible task in the right inspector
+  const activeDesktopTask = useMemo(() => {
+    if (selectedTask) {
+      if (selectedTask.parent_id) return selectedTask;
+      if (filteredTasks.some((item) => item.id === selectedTask.id)) return selectedTask;
+    }
+    return filteredTasks[0] || null;
+  }, [selectedTask, filteredTasks]);
+
+  const activeDesktopFolder = activeDesktopTask
+    ? folderByTaskId.get(activeDesktopTask.parent_id || activeDesktopTask.id)
+    : undefined;
+
+  const drawerFolder = selectedTask
+    ? folderByTaskId.get(selectedTask.parent_id || selectedTask.id)
+    : undefined;
 
   const allExistingTags = useMemo(() => {
     const set = new Set<string>();
@@ -106,8 +172,20 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
         if (clean) set.add(clean);
       })
     );
+    folders.forEach((f) => {
+      const clean = f.name.trim().toLowerCase();
+      if (clean) set.add(clean);
+    });
     return Array.from(set).sort();
-  }, [tasks]);
+  }, [tasks, folders]);
+
+  const handleOpenTask = (task: Task) => {
+    setSelectedTaskId(task.id);
+    // On mobile (< 1024px) or Kanban mode, open the bottom-sheet / slide-over drawer
+    if (viewMode === "kanban" || (typeof window !== "undefined" && window.innerWidth < 1024)) {
+      setIsDrawerOpen(true);
+    }
+  };
 
   const handleToggleStatus = async (task: Task) => {
     const nextStatus: TaskStatus = task.status === "done" ? "todo" : "done";
@@ -121,7 +199,10 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
 
   const handleDeleteTask = async (task: Task) => {
     await deleteTask.mutateAsync(task);
-    if (selectedTaskId === task.id) setSelectedTaskId(null);
+    if (selectedTaskId === task.id) {
+      setSelectedTaskId(null);
+      setIsDrawerOpen(false);
+    }
   };
 
   const handleUpdateTask = async (id: string, updates: Partial<Task>) => {
@@ -137,8 +218,20 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
     });
   };
 
+  const handleQuickCreate = (title: string, status: TaskStatus) => {
+    const activeFolder =
+      selectedFolderFilter !== "all" && selectedFolderFilter !== "unfiled"
+        ? folderById.get(selectedFolderFilter)
+        : undefined;
+    createTask.mutate({
+      title,
+      status,
+      tags: activeFolder ? [activeFolder.name.trim().toLowerCase()] : [],
+    });
+  };
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -237,6 +330,62 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
         </div>
       </div>
 
+      {/* Folder Filter Pills (touch-friendly horizontal scroll on iPhone + desktop) */}
+      {folders.length > 0 && (
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+          <button
+            type="button"
+            onClick={() => setSelectedFolderFilter("all")}
+            className={`px-3 py-1.5 rounded-full border shrink-0 transition-all cursor-pointer ${
+              selectedFolderFilter === "all"
+                ? "bg-primary/20 border-primary text-foreground font-medium"
+                : "border-border text-muted-foreground hover:text-foreground bg-surface"
+            }`}
+          >
+            {t.common.all} ({rootTasks.length})
+          </button>
+
+          {folders.map((folder) => {
+            const count = rootTasks.filter(
+              (tsk) => folderByTaskId.get(tsk.id)?.id === folder.id
+            ).length;
+            const isSelected = selectedFolderFilter === folder.id;
+            return (
+              <button
+                key={folder.id}
+                type="button"
+                onClick={() => setSelectedFolderFilter(folder.id)}
+                className={`px-3 py-1.5 rounded-full border shrink-0 flex items-center gap-1.5 transition-all cursor-pointer ${
+                  isSelected
+                    ? "text-foreground font-medium"
+                    : "border-border text-muted-foreground hover:text-foreground bg-surface"
+                }`}
+                style={{
+                  backgroundColor: isSelected ? `${folder.color}25` : undefined,
+                  borderColor: isSelected ? folder.color : undefined,
+                }}
+              >
+                <FolderIcon className="size-3 shrink-0" style={{ color: folder.color }} />
+                <span>{folder.name}</span>
+                <span className="text-[10px] opacity-70">({count})</span>
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setSelectedFolderFilter("unfiled")}
+            className={`px-3 py-1.5 rounded-full border shrink-0 transition-all cursor-pointer ${
+              selectedFolderFilter === "unfiled"
+                ? "bg-surface-raised border-border-strong text-foreground font-medium"
+                : "border-border text-muted-foreground hover:text-foreground bg-surface"
+            }`}
+          >
+            {t.clips.unfiled} ({rootTasks.filter((tsk) => !folderByTaskId.has(tsk.id)).length})
+          </button>
+        </div>
+      )}
+
       {/* Content */}
       {isLoading ? (
         <div className="py-20 flex items-center justify-center gap-2 text-xs text-muted-foreground font-mono">
@@ -244,17 +393,48 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
           <span>{t.common.loading}</span>
         </div>
       ) : viewMode === "list" ? (
-        <TaskListView
-          tasks={filteredTasks}
-          allTasks={tasks}
-          showDone={showDone}
-          onToggleStatus={handleToggleStatus}
-          onOpenTask={(tsk) => setSelectedTaskId(tsk.id)}
-          onDeleteTask={handleDeleteTask}
-          onQuickCreate={(title, status) => {
-            createTask.mutate({ title, status });
-          }}
-        />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left: Compact Task List */}
+          <div className="lg:col-span-7 min-w-0">
+            <TaskListView
+              tasks={filteredTasks}
+              allTasks={tasks}
+              showDone={showDone}
+              selectedTaskId={activeDesktopTask?.id ?? null}
+              folderByTaskId={folderByTaskId}
+              onToggleStatus={handleToggleStatus}
+              onOpenTask={handleOpenTask}
+              onDeleteTask={handleDeleteTask}
+              onQuickCreate={handleQuickCreate}
+            />
+          </div>
+
+          {/* Right: Always-open Master-Detail Inspector on Desktop (lg+) */}
+          <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-[68px]">
+            {activeDesktopTask ? (
+              <TaskDetailSheet
+                task={activeDesktopTask}
+                allTasks={tasks}
+                availableTags={allExistingTags}
+                isOpen={true}
+                variant="inline"
+                folderName={activeDesktopFolder?.name || null}
+                folderColor={activeDesktopFolder?.color || null}
+                onClose={() => setSelectedTaskId(null)}
+                onOpenTask={(tsk) => setSelectedTaskId(tsk.id)}
+                onUpdateTask={handleUpdateTask}
+                onDeleteTask={handleDeleteTask}
+                onCreateSubtask={handleCreateSubtask}
+                onToggleSubtask={handleToggleStatus}
+                onOpenImage={(src) => setLightboxSrc(src)}
+              />
+            ) : (
+              <div className="liquid-lens rounded-2xl p-10 text-center text-xs text-muted-foreground">
+                {t.tasks.emptyState}
+              </div>
+            )}
+          </div>
+        </div>
       ) : (
         <TaskKanbanBoard
           tasks={filteredTasks}
@@ -262,7 +442,7 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
           onToggleStatus={handleToggleStatus}
           onMoveTask={handleMoveStatus}
           onDeleteTask={handleDeleteTask}
-          onOpenTask={(tsk) => setSelectedTaskId(tsk.id)}
+          onOpenTask={handleOpenTask}
           onOpenImage={(src) => setLightboxSrc(src)}
           onOpenCreateModal={(status) => {
             setCreateModalStatus(status);
@@ -271,12 +451,16 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
         />
       )}
 
+      {/* Drawer / Mobile Bottom-Sheet (used on < lg in List mode, and on all viewports in Kanban mode) */}
       <TaskDetailSheet
         task={selectedTask}
         allTasks={tasks}
         availableTags={allExistingTags}
-        isOpen={Boolean(selectedTask)}
-        onClose={() => setSelectedTaskId(null)}
+        isOpen={isDrawerOpen && Boolean(selectedTask)}
+        variant="drawer"
+        folderName={drawerFolder?.name || null}
+        folderColor={drawerFolder?.color || null}
+        onClose={() => setIsDrawerOpen(false)}
         onOpenTask={(tsk) => setSelectedTaskId(tsk.id)}
         onUpdateTask={handleUpdateTask}
         onDeleteTask={handleDeleteTask}

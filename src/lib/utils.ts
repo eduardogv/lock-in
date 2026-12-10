@@ -72,6 +72,22 @@ export function buildLinkedTaskMap<
   return map;
 }
 
+export function resolveTaskFolderId(
+  task: { source_clip_id: string | null; tags: string[] },
+  clipFolderById: Map<string, string | null>,
+  folderIdByLowerName: Map<string, string>
+): string | null {
+  if (task.source_clip_id) {
+    const clipFolder = clipFolderById.get(task.source_clip_id);
+    if (clipFolder) return clipFolder;
+  }
+  for (const rawTag of task.tags || []) {
+    const matched = folderIdByLowerName.get(rawTag.trim().toLowerCase());
+    if (matched) return matched;
+  }
+  return null;
+}
+
 export function buildClipToTaskPayload(clip: {
   id: string;
   title: string;

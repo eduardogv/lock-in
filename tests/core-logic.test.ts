@@ -7,6 +7,7 @@ import {
   toLocalDateIso,
   buildClipToTaskPayload,
   buildLinkedTaskMap,
+  resolveTaskFolderId,
 } from "../src/lib/utils";
 import { getMondayWeekDays, getMonthGrid42 } from "../src/lib/calendarUtils";
 import { translations } from "../src/i18n/translations";
@@ -72,6 +73,28 @@ describe("Core utilities", () => {
     expect(map.get("clip-a")?.id).toBe("t2");
     expect(map.get("clip-b")?.id).toBe("t3");
     expect(map.has("clip-c")).toBe(false);
+  });
+
+  it("resolves task folder from source_clip_id or matching tag name", () => {
+    const clipFolderById = new Map<string, string | null>([
+      ["clip-1", "folder-crypto"],
+      ["clip-2", null],
+    ]);
+    const folderIdByLowerName = new Map<string, string>([
+      ["crypto", "folder-crypto"],
+      ["gym", "folder-gym"],
+      ["ai", "folder-ai"],
+    ]);
+
+    expect(
+      resolveTaskFolderId({ source_clip_id: "clip-1", tags: [] }, clipFolderById, folderIdByLowerName)
+    ).toBe("folder-crypto");
+    expect(
+      resolveTaskFolderId({ source_clip_id: null, tags: ["AI"] }, clipFolderById, folderIdByLowerName)
+    ).toBe("folder-ai");
+    expect(
+      resolveTaskFolderId({ source_clip_id: "clip-2", tags: ["other"] }, clipFolderById, folderIdByLowerName)
+    ).toBeNull();
   });
 });
 
