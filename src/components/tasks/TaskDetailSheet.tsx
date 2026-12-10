@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   X,
   Trash2,
@@ -82,6 +82,11 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
   const confirm = useConfirm();
   const { user } = useAuth();
   const titleRef = useRef<HTMLTextAreaElement>(null);
+  const dragZoneRef = useRef<HTMLDivElement>(null);
+  const dragStartYRef = useRef(0);
+  const dragStartTimeRef = useRef(0);
+  const isDraggingRef = useRef(false);
+  const dragOffsetRef = useRef(0);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -94,6 +99,8 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
   const [isAddingTag, setIsAddingTag] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [dragOffset, setDragOffset] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
     if (task) {
@@ -110,28 +117,121 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
   }, [task]);
 
   useEffect(() => {
+    dragOffsetRef.current = 0;
+    isDraggingRef.current = false;
+    setDragOffset(0);
+    setIsDragging(false);
+  }, [isOpen, task?.id]);
+
+  useEffect(() => {
     const el = titleRef.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
   }, [title, isOpen, task?.id]);
 
+  const handleRequestClose = useCallback(() => {
+    if (task) {
+      const trimmedTitle = title.trim();
+      if (trimmedTitle && trimmedTitle !== task.title) {
+        onUpdateTask(task.id, { title: trimmedTitle });
+      }
+      if (description !== (task.description || "")) {
+        onUpdateTask(task.id, { description: description || null });
+      }
+    }
+    dragOffsetRef.current = 0;
+    isDraggingRef.current = false;
+    setDragOffset(0);
+    setIsDragging(false);
+    onClose();
+  }, [task, title, description, onUpdateTask, onClose]);
+
   useEffect(() => {
     if (variant === "inline" || !isOpen || !task) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (title.trim() && title !== task.title) {
-          onUpdateTask(task.id, { title: title.trim() });
-        }
-        if (description !== (task.description || "")) {
-          onUpdateTask(task.id, { description: description || null });
-        }
-        onClose();
+        handleRequestClose();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [variant, isOpen, onClose, title, description, task, onUpdateTask]);
+  }, [variant, isOpen, task, handleRequestClose]);
+
+  // Lock background scroll & prevent iOS Safari pull-to-refresh while drawer is open
+  useEffect(() => {
+    if (variant !== "drawer" || !isOpen) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevOverscrollY = document.documentElement.style.overscrollBehaviorY;
+
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    document.documentElement.style.overscrollBehaviorY = "none";
+
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.documentElement.style.overscrollBehaviorY = prevOverscrollY;
+    };
+  }, [variant, isOpen]);
+
+  // Native non-passive touch listeners for smooth swipe-down dismissal on mobile
+  useEffect(() => {
+    const el = dragZoneRef.current;
+    if (variant !== "drawer" || !isOpen || !el) return;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("button, select, option, input, textarea, a")) return;
+      dragStartYRef.current = e.touches[0].clientY;
+      dragStartTimeRef.current = Date.now();
+      isDraggingRef.current = true;
+      setIsDragging(true);
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!isDraggingRef.current) return;
+      e.preventDefault();
+      const deltaY = Math.max(0, e.touches[0].clientY - dragStartYRef.current);
+      dragOffsetRef.current = deltaY;
+      setDragOffset(deltaY);
+    };
+
+    const onTouchEnd = () => {
+      if (!isDraggingRef.current) return;
+      const elapsed = Math.max(1, Date.now() - dragStartTimeRef.current);
+      const velocity = dragOffsetRef.current / elapsed;
+      const shouldClose =
+        dragOffsetRef.current >= 85 ||
+        (dragOffsetRef.current >= 30 && velocity >= 0.45);
+
+      isDraggingRef.current = false;
+      setIsDragging(false);
+
+      if (shouldClose) {
+        dragOffsetRef.current = 0;
+        setDragOffset(0);
+        handleRequestClose();
+      } else {
+        dragOffsetRef.current = 0;
+        setDragOffset(0);
+      }
+    };
+
+    el.addEventListener("touchstart", onTouchStart, { passive: true });
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    el.addEventListener("touchend", onTouchEnd, { passive: true });
+    el.addEventListener("touchcancel", onTouchEnd, { passive: true });
+
+    return () => {
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchmove", onTouchMove);
+      el.removeEventListener("touchend", onTouchEnd);
+      el.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, [variant, isOpen, handleRequestClose]);
 
   if (!isOpen || !task) return null;
 
@@ -192,6 +292,72 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
     }
   };
 
+  const headerBar = (
+    <div className="px-4 py-2.5 border-b border-border flex items-center justify-between gap-2 shrink-0">
+      {parentTask ? (
+        <button
+          type="button"
+          onClick={() => onOpenTask(parentTask)}
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-mono transition-colors cursor-pointer min-w-0"
+        >
+          <ArrowUpLeft className="size-3.5 shrink-0" />
+          <span className="truncate max-w-[200px]">{parentTask.title}</span>
+        </button>
+      ) : (
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className={`size-2 rounded-full shrink-0 ${getStatusDotClass(status)}`} />
+          <select
+            value={status}
+            onChange={(e) => {
+              const next = e.target.value as TaskStatus;
+              setStatus(next);
+              onUpdateTask(task.id, { status: next });
+            }}
+            aria-label={t.tasks.sheet.status}
+            className="text-xs font-mono text-muted-foreground hover:text-foreground bg-transparent outline-none cursor-pointer"
+          >
+            <option value="todo">{t.tasks.statuses.todo}</option>
+            <option value="in_progress">{t.tasks.statuses.in_progress}</option>
+            <option value="review">{t.tasks.statuses.review}</option>
+            <option value="done">{t.tasks.statuses.done}</option>
+          </select>
+        </div>
+      )}
+
+      <div className="flex items-center gap-2 shrink-0">
+        <select
+          value={priority}
+          onChange={(e) => {
+            const next = e.target.value as Priority;
+            setPriority(next);
+            onUpdateTask(task.id, { priority: next });
+          }}
+          aria-label={t.tasks.sheet.priority}
+          className={`px-2 py-0.5 rounded-md border text-2xs font-medium outline-none cursor-pointer ${getPriorityPillClass(
+            priority
+          )}`}
+        >
+          <option value="none">{t.tasks.priorities.none}</option>
+          <option value="low">{t.tasks.priorities.low}</option>
+          <option value="medium">{t.tasks.priorities.medium}</option>
+          <option value="high">{t.tasks.priorities.high}</option>
+          <option value="urgent">{t.tasks.priorities.urgent}</option>
+        </select>
+
+        {variant === "drawer" && (
+          <button
+            type="button"
+            onClick={handleRequestClose}
+            className="size-9 rounded-xl bg-surface/80 border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-surface-raised transition-colors cursor-pointer shrink-0"
+            aria-label={t.common.close}
+          >
+            <X className="size-5" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
   const panelContent = (
     <div
       className={
@@ -199,79 +365,36 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
           ? "w-full liquid-lens-raised rounded-2xl border border-border-strong shadow-xl flex flex-col overflow-hidden max-h-[calc(100dvh-8.5rem)]"
           : "w-full md:max-w-md max-h-[88dvh] md:h-full md:max-h-none rounded-t-2xl md:rounded-none bg-[#18181f] border-t md:border-t-0 md:border-l border-border-strong shadow-2xl flex flex-col overflow-hidden pb-safe"
       }
+      style={
+        variant === "drawer"
+          ? {
+              transform: `translateY(${dragOffset}px)`,
+              transition: isDragging
+                ? "none"
+                : "transform 200ms cubic-bezier(0.22, 1, 0.36, 1)",
+            }
+          : undefined
+      }
       onClick={(e) => e.stopPropagation()}
     >
-      {variant === "drawer" && (
-        <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mt-2.5 md:hidden shrink-0" />
+      {/* Top Drag Handle + Header */}
+      {variant === "drawer" ? (
+        <div ref={dragZoneRef} className="shrink-0 touch-none select-none">
+          <div className="pt-3.5 pb-2.5 flex items-center justify-center cursor-grab active:cursor-grabbing md:hidden">
+            <div className="w-14 h-1.5 rounded-full bg-white/30" />
+          </div>
+          {headerBar}
+        </div>
+      ) : (
+        headerBar
       )}
 
-      {/* Minimalist Top Header */}
-      <div className="px-4 py-2.5 border-b border-border flex items-center justify-between gap-2 shrink-0">
-        {parentTask ? (
-          <button
-            type="button"
-            onClick={() => onOpenTask(parentTask)}
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-mono transition-colors cursor-pointer min-w-0"
-          >
-            <ArrowUpLeft className="size-3.5 shrink-0" />
-            <span className="truncate max-w-[200px]">{parentTask.title}</span>
-          </button>
-        ) : (
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className={`size-2 rounded-full shrink-0 ${getStatusDotClass(status)}`} />
-            <select
-              value={status}
-              onChange={(e) => {
-                const next = e.target.value as TaskStatus;
-                setStatus(next);
-                onUpdateTask(task.id, { status: next });
-              }}
-              aria-label={t.tasks.sheet.status}
-              className="text-xs font-mono text-muted-foreground hover:text-foreground bg-transparent outline-none cursor-pointer"
-            >
-              <option value="todo">{t.tasks.statuses.todo}</option>
-              <option value="in_progress">{t.tasks.statuses.in_progress}</option>
-              <option value="review">{t.tasks.statuses.review}</option>
-              <option value="done">{t.tasks.statuses.done}</option>
-            </select>
-          </div>
-        )}
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          <select
-            value={priority}
-            onChange={(e) => {
-              const next = e.target.value as Priority;
-              setPriority(next);
-              onUpdateTask(task.id, { priority: next });
-            }}
-            aria-label={t.tasks.sheet.priority}
-            className={`px-2 py-0.5 rounded-md border text-[11px] font-medium outline-none cursor-pointer ${getPriorityPillClass(
-              priority
-            )}`}
-          >
-            <option value="none">{t.tasks.priorities.none}</option>
-            <option value="low">{t.tasks.priorities.low}</option>
-            <option value="medium">{t.tasks.priorities.medium}</option>
-            <option value="high">{t.tasks.priorities.high}</option>
-            <option value="urgent">{t.tasks.priorities.urgent}</option>
-          </select>
-
-          {variant === "drawer" && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface transition-colors cursor-pointer"
-              aria-label={t.common.close}
-            >
-              <X className="size-4" />
-            </button>
-          )}
-        </div>
-      </div>
-
       {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
+      <div
+        className={`flex-1 overflow-y-auto p-4 space-y-3.5 ${
+          variant === "drawer" ? "overscroll-contain touch-pan-y" : ""
+        }`}
+      >
         {/* Title Row */}
         <div className="flex items-start gap-2.5">
           <button
@@ -281,7 +404,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
               setStatus(nextStatus);
               onUpdateTask(task.id, { status: nextStatus });
             }}
-            className={`mt-0.5 size-[18px] sm:size-4 rounded-full border transition-colors flex items-center justify-center shrink-0 cursor-pointer ${
+            className={`mt-1 size-[18px] sm:size-4 rounded-full border transition-colors flex items-center justify-center shrink-0 cursor-pointer ${
               isDone
                 ? "bg-emerald-500 border-emerald-500 text-background"
                 : status === "in_progress"
@@ -304,7 +427,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
               }
             }}
             placeholder={t.tasks.modal.titlePlaceholder}
-            className={`w-full bg-transparent text-sm font-semibold text-foreground outline-none resize-none overflow-hidden leading-snug tracking-tight ${
+            className={`w-full bg-transparent text-base font-semibold text-foreground outline-none resize-none overflow-hidden leading-snug tracking-tight ${
               isDone ? "line-through text-muted-foreground decoration-muted-foreground/50" : ""
             }`}
           />
@@ -313,7 +436,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
         {/* 2-Column Sunken Meta Tiles */}
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="p-2.5 rounded-xl bg-surface-sunken border border-border/80">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground/75">
+            <div className="text-2xs font-mono uppercase tracking-wider text-muted-foreground/75">
               {t.tasks.sheet.dueDate}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap">
@@ -339,7 +462,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                       onUpdateTask(task.id, { due_time: val || null });
                     }}
                     aria-label={t.tasks.sheet.dueTime}
-                    className="bg-transparent text-[11px] font-mono text-muted-foreground outline-none cursor-pointer"
+                    className="bg-transparent text-2xs font-mono text-muted-foreground outline-none cursor-pointer"
                   />
                   <button
                     type="button"
@@ -359,7 +482,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowTimeInput(true)}
-                    className="text-[10px] font-mono text-muted-foreground/70 hover:text-foreground cursor-pointer"
+                    className="text-2xs font-mono text-muted-foreground/70 hover:text-foreground cursor-pointer"
                   >
                     + {t.tasks.sheet.dueTime.toLowerCase()}
                   </button>
@@ -369,14 +492,14 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
           </div>
 
           <div className="p-2.5 rounded-xl bg-surface-sunken border border-border/80">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground/75">
+            <div className="text-2xs font-mono uppercase tracking-wider text-muted-foreground/75">
               {t.tasks.sheet.tags}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-1">
               {(task.tags || []).map((tag) => (
                 <span
                   key={tag}
-                  className="inline-flex items-center gap-0.5 text-[11px] font-mono text-[#a7a3ff]"
+                  className="inline-flex items-center gap-0.5 text-2xs font-mono text-[#a7a3ff]"
                 >
                   #{tag}
                   <button
@@ -415,7 +538,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddingTag(true)}
-                  className="text-[11px] font-mono text-muted-foreground/75 hover:text-foreground cursor-pointer"
+                  className="text-2xs font-mono text-muted-foreground/75 hover:text-foreground cursor-pointer"
                 >
                   {t.tasks.sheet.addTag}
                 </button>
@@ -427,14 +550,14 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
         {/* Sleek URL Bar */}
         {safeUrl && (
           <div className="px-2.5 py-2 rounded-xl bg-surface-sunken border border-border/80 flex items-center justify-between gap-2 text-xs">
-            <span className="font-mono text-[11px] truncate text-[#a7a3ff] select-all">
+            <span className="font-mono text-2xs truncate text-[#a7a3ff] select-all">
               {safeUrl}
             </span>
             <a
               href={safeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-2 py-0.5 rounded-md bg-primary/20 hover:bg-primary/30 text-[#c4c1ff] text-[11px] font-medium shrink-0 inline-flex items-center gap-1"
+              className="px-2 py-0.5 rounded-md bg-primary/20 hover:bg-primary/30 text-[#c4c1ff] text-2xs font-medium shrink-0 inline-flex items-center gap-1"
             >
               <span>{t.common.open}</span>
               <ExternalLink className="size-2.5" />
@@ -457,7 +580,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
             className="w-full bg-transparent px-3 pt-2.5 pb-1.5 text-xs text-foreground/90 placeholder:text-subtle-foreground leading-relaxed outline-none resize-none"
           />
           <div className="px-3 pb-2 flex items-center justify-end">
-            <label className="cursor-pointer inline-flex items-center gap-1 text-[11px] text-muted-foreground/70 hover:text-foreground transition-colors">
+            <label className="cursor-pointer inline-flex items-center gap-1 text-2xs text-muted-foreground/70 hover:text-foreground transition-colors">
               <ImageIcon className="size-3" />
               <span>{isUploading ? t.tasks.sheet.uploading : t.tasks.sheet.attachImage}</span>
               <input
@@ -482,7 +605,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
               onClick={onOpenImage}
             />
             <div className="px-2.5 py-1.5 flex items-center justify-between bg-surface/90 border-t border-border">
-              <span className="text-[11px] font-mono text-muted-foreground">
+              <span className="text-2xs font-mono text-muted-foreground">
                 {t.tasks.sheet.attachments}
               </span>
               <button
@@ -621,8 +744,8 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end bg-black/65 backdrop-blur-sm"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end bg-black/65 backdrop-blur-sm overscroll-contain"
+      onClick={handleRequestClose}
     >
       {panelContent}
     </div>

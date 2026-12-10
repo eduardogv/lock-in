@@ -92,7 +92,7 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
                   <span className={`size-2 rounded-full ${group.dotClass}`} />
                   <span className="text-foreground">{t.tasks.statuses[group.status]}</span>
                 </div>
-                <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-surface border border-border text-muted-foreground">
+                <span className="text-2xs font-mono px-1.5 py-0.5 rounded bg-surface border border-border text-muted-foreground">
                   {groupTasks.length}
                 </span>
               </button>

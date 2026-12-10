@@ -250,7 +250,7 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
                     style={{ backgroundColor: folder.color }}
                   />
                   <span>{folder.name}</span>
-                  <span className="text-[10px] opacity-70">({count})</span>
+                  <span className="text-2xs opacity-70">({count})</span>
                 </button>
               );
             })}
@@ -276,7 +276,7 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
         )}
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <div className="flex items-center p-0.5 rounded-lg bg-surface border border-border text-[11px]">
+          <div className="flex items-center p-0.5 rounded-lg bg-surface border border-border text-xs">
             <button
               type="button"
               onClick={() => handleViewChange("list")}
