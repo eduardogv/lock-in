@@ -8,20 +8,26 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: "var(--background, #121216)",
-        surface: "var(--surface, #18181f)",
-        "surface-raised": "var(--surface-raised, #1f1f28)",
-        "surface-sunken": "var(--surface-sunken, #0e0e12)",
-        card: "var(--surface-raised, #1f1f28)",
+        background: "#121216",
+        surface: "#18181f",
+        "surface-raised": "#1f1f28",
+        "surface-sunken": "#0e0e12",
+        card: "#1f1f28",
         "card-hover": "#262632",
-        foreground: "var(--foreground, #f5f5f7)",
-        "muted-foreground": "var(--muted-foreground, #a1a1aa)",
-        "subtle-foreground": "var(--subtle-foreground, #71717a)",
-        border: "var(--border, rgba(255, 255, 255, 0.07))",
-        "border-strong": "var(--border-strong, rgba(255, 255, 255, 0.13))",
+        foreground: "#f5f5f7",
+        "muted-foreground": "#a1a1aa",
+        "subtle-foreground": "#71717a",
+        border: ({ opacityValue }) =>
+          opacityValue !== undefined
+            ? `rgba(255, 255, 255, ${(0.07 * Number(opacityValue)).toFixed(4)})`
+            : "rgba(255, 255, 255, 0.07)",
+        "border-strong": ({ opacityValue }) =>
+          opacityValue !== undefined
+            ? `rgba(255, 255, 255, ${(0.13 * Number(opacityValue)).toFixed(4)})`
+            : "rgba(255, 255, 255, 0.13)",
         primary: {
-          DEFAULT: "var(--primary, #8b87ff)",
-          hover: "var(--primary-hover, #9d99ff)",
+          DEFAULT: "#8b87ff",
+          hover: "#9d99ff",
           subtle: "rgba(139, 135, 255, 0.15)",
         },
         success: "#10b981",

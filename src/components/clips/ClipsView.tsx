@@ -2,13 +2,14 @@ import React, { useState, useMemo, useEffect } from "react";
 import {
   Plus,
   Search,
-  Folder as FolderIcon,
   Kanban,
   LayoutGrid,
   List,
-  Bookmark,
   Loader2,
   Settings2,
+  Star,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import type { Clip, ClipKanbanStatus, Task } from "../../types/database";
 import { useFolders } from "../../hooks/useFolders";
@@ -24,6 +25,7 @@ import { useTranslation } from "../../i18n/LanguageContext";
 import { useConfirm } from "../../context/ConfirmContext";
 import { ClipCard } from "./ClipCard";
 import { ClipRow } from "./ClipRow";
+import { ClipDetailSheet } from "./ClipDetailSheet";
 import { ClipModal } from "./ClipModal";
 import { FolderManagerModal } from "./FolderManagerModal";
 import { ImageLightbox } from "../common/ImageLightbox";
@@ -62,12 +64,20 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
     } catch {
       // Ignore storage errors
     }
-    return "kanban";
+    return "list";
   });
 
   const [mobileColumn, setMobileColumn] = useState<ClipKanbanStatus>("inbox");
   const [selectedFolderFilter, setSelectedFolderFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState<Record<ClipKanbanStatus, boolean>>({
+    inbox: false,
+    reading: false,
+    active_projects: false,
+    archive: false,
+  });
 
   const [isClipModalOpen, setIsClipModalOpen] = useState(false);
   const [editingClip, setEditingClip] = useState<Clip | null>(null);
@@ -83,6 +93,7 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
 
   const handleViewChange = (mode: "kanban" | "grid" | "list") => {
     setViewMode(mode);
+    setIsDrawerOpen(false);
     try {
       localStorage.setItem("lockin_clips_view", mode);
     } catch {
@@ -91,8 +102,7 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
   };
 
   const folderMap = useMemo(() => {
-    const map = new Map(folders.map((f) => [f.id, f]));
-    return map;
+    return new Map(folders.map((f) => [f.id, f]));
   }, [folders]);
 
   const filteredClips = useMemo(() => {
@@ -116,6 +126,45 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
       return true;
     });
   }, [clips, selectedFolderFilter, searchQuery]);
+
+  const selectedClip = useMemo(
+    () => (selectedClipId ? clips.find((c) => c.id === selectedClipId) || null : null),
+    [clips, selectedClipId]
+  );
+
+  // On desktop List view (Master-Detail), always keep a visible clip in the right inspector
+  const activeDesktopClip = useMemo(() => {
+    if (selectedClip && filteredClips.some((c) => c.id === selectedClip.id)) {
+      return selectedClip;
+    }
+    return filteredClips[0] || null;
+  }, [selectedClip, filteredClips]);
+
+  const nonEmptyColumns = useMemo(
+    () => COLUMNS.filter((col) => filteredClips.some((c) => c.kanban_status === col.id)),
+    [filteredClips]
+  );
+  const singleGroup = nonEmptyColumns.length === 1;
+
+  const favoritesCount = useMemo(
+    () => clips.filter((c) => c.is_favorite).length,
+    [clips]
+  );
+  const unfiledCount = useMemo(
+    () => clips.filter((c) => !c.folder_id).length,
+    [clips]
+  );
+
+  const handleOpenClip = (clip: Clip) => {
+    setSelectedClipId(clip.id);
+    if (viewMode !== "list" || (typeof window !== "undefined" && window.innerWidth < 1024)) {
+      setIsDrawerOpen(true);
+    }
+  };
+
+  const handleUpdateClip = (id: string, updates: Partial<Clip>) => {
+    updateClip.mutate({ id, ...updates });
+  };
 
   const handleToggleFavorite = (clip: Clip) => {
     updateClip.mutate({ id: clip.id, is_favorite: !clip.is_favorite });
@@ -143,6 +192,10 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
     });
     if (ok) {
       deleteClip.mutate(clip);
+      if (selectedClipId === clip.id) {
+        setSelectedClipId(null);
+        setIsDrawerOpen(false);
+      }
     }
   };
 
@@ -159,6 +212,19 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
     }
   };
 
+  const searchInputBar = (
+    <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl liquid-lens focus-within:border-primary/50 transition-colors">
+      <Search className="size-3.5 text-primary shrink-0" />
+      <input
+        type="text"
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        placeholder={t.clips.searchPlaceholder}
+        className="flex-1 bg-transparent text-xs text-foreground placeholder:text-subtle-foreground outline-none"
+      />
+    </div>
+  );
+
   const renderColumn = (col: { id: ClipKanbanStatus; color: string }, isMobile = false) => {
     const colClips = filteredClips.filter((c) => c.kanban_status === col.id);
     return (
@@ -166,16 +232,16 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
         key={col.id}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => handleDrop(e, col.id)}
-        className={`bg-surface/60 rounded-2xl border border-border flex flex-col ${
+        className={`liquid-lens rounded-2xl overflow-hidden flex flex-col ${
           isMobile ? "min-h-[320px]" : "min-h-[420px] max-h-[72vh]"
         }`}
       >
-        <div className="p-3 border-b border-border flex items-center justify-between">
+        <div className="px-3.5 py-2.5 bg-surface-sunken/60 border-b border-border/80 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="size-2 rounded-full" style={{ backgroundColor: col.color }} />
             <h3 className="text-xs font-semibold text-foreground">{t.clips.columns[col.id]}</h3>
           </div>
-          <span className="text-[11px] font-mono bg-background px-1.5 py-0.5 rounded text-muted-foreground border border-border">
+          <span className="text-[11px] font-mono bg-surface px-1.5 py-0.5 rounded text-muted-foreground border border-border">
             {colClips.length}
           </span>
         </div>
@@ -198,6 +264,7 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
                 onMoveFolder={handleMoveFolder}
                 onConvertToTask={handleConvertToTask}
                 onOpenLinkedTask={onOpenTask}
+                onInspect={handleOpenClip}
                 onEdit={(c) => {
                   setEditingClip(c);
                   setIsClipModalOpen(true);
@@ -214,66 +281,133 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-surface-raised border border-border flex items-center justify-center shadow-sm">
-            <Bookmark className="size-5 text-primary" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold tracking-tight text-foreground">{t.clips.title}</h2>
-            <p className="text-xs text-muted-foreground">{t.clips.subtitle}</p>
-          </div>
-        </div>
+    <div className="space-y-3">
+      {/* Compact Top Bar: Folder Filter Pills + View Toggle + Folders + New Clip */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 flex-1 py-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setSelectedFolderFilter("all")}
+            className={`px-2.5 py-1 rounded-full border shrink-0 transition-colors cursor-pointer ${
+              selectedFolderFilter === "all"
+                ? "bg-primary/20 border-primary/50 text-foreground font-medium"
+                : "bg-surface/80 border-border text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {t.clips.allClips} ({clips.length})
+          </button>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center p-1 rounded-xl bg-surface border border-border text-xs">
+          {favoritesCount > 0 && (
             <button
               type="button"
-              onClick={() => handleViewChange("kanban")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                viewMode === "kanban"
-                  ? "bg-surface-raised text-foreground font-semibold shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
+              onClick={() => setSelectedFolderFilter("favorites")}
+              className={`px-2.5 py-1 rounded-full border shrink-0 inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                selectedFolderFilter === "favorites"
+                  ? "bg-amber-500/20 border-amber-500/50 text-amber-300 font-medium"
+                  : "bg-surface/80 border-border text-muted-foreground hover:text-foreground"
               }`}
             >
-              <Kanban className="size-3.5" />
-              <span>{t.clips.viewKanban}</span>
+              <Star className="size-3 text-amber-400 fill-current" />
+              <span>{t.clips.favorites}</span>
+              <span className="text-[10px] opacity-70">({favoritesCount})</span>
+            </button>
+          )}
+
+          {folders.map((folder) => {
+            const count = clips.filter((c) => c.folder_id === folder.id).length;
+            const isSelected = selectedFolderFilter === folder.id;
+            return (
+              <button
+                key={folder.id}
+                type="button"
+                onClick={() => setSelectedFolderFilter(folder.id)}
+                className={`px-2.5 py-1 rounded-full border shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  isSelected
+                    ? "text-foreground font-medium"
+                    : "bg-surface/80 border-border text-muted-foreground hover:text-foreground"
+                }`}
+                style={{
+                  backgroundColor: isSelected ? `${folder.color}22` : undefined,
+                  borderColor: isSelected ? `${folder.color}80` : undefined,
+                }}
+              >
+                <span
+                  className="size-2 rounded-full shrink-0"
+                  style={{ backgroundColor: folder.color }}
+                />
+                <span>{folder.name}</span>
+                <span className="text-[10px] opacity-70">({count})</span>
+              </button>
+            );
+          })}
+
+          {unfiledCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelectedFolderFilter("unfiled")}
+              className={`px-2.5 py-1 rounded-full border shrink-0 transition-colors cursor-pointer ${
+                selectedFolderFilter === "unfiled"
+                  ? "bg-surface-raised border-border-strong text-foreground font-medium"
+                  : "bg-surface/80 border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t.clips.unfiled} ({unfiledCount})
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center p-0.5 rounded-lg bg-surface border border-border text-[11px]">
+            <button
+              type="button"
+              onClick={() => handleViewChange("list")}
+              className={`flex items-center gap-1 px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                viewMode === "list"
+                  ? "bg-surface-raised text-foreground font-medium"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              aria-label={t.clips.viewList}
+            >
+              <List className="size-3.5" />
+              <span className="hidden sm:inline">{t.clips.viewList}</span>
             </button>
             <button
               type="button"
               onClick={() => handleViewChange("grid")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2 py-1 rounded-md transition-colors cursor-pointer ${
                 viewMode === "grid"
-                  ? "bg-surface-raised text-foreground font-semibold shadow-sm"
+                  ? "bg-surface-raised text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               }`}
+              aria-label={t.clips.viewGrid}
             >
               <LayoutGrid className="size-3.5" />
-              <span>{t.clips.viewGrid}</span>
+              <span className="hidden sm:inline">{t.clips.viewGrid}</span>
             </button>
             <button
               type="button"
-              onClick={() => handleViewChange("list")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                viewMode === "list"
-                  ? "bg-surface-raised text-foreground font-semibold shadow-sm"
+              onClick={() => handleViewChange("kanban")}
+              className={`flex items-center gap-1 px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                viewMode === "kanban"
+                  ? "bg-surface-raised text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               }`}
+              aria-label={t.clips.viewKanban}
             >
-              <List className="size-3.5" />
-              <span>{t.clips.viewList}</span>
+              <Kanban className="size-3.5" />
+              <span className="hidden sm:inline">{t.clips.viewKanban}</span>
             </button>
           </div>
 
           <button
             type="button"
             onClick={() => setIsFolderModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface hover:bg-surface-raised border border-border text-xs font-medium text-foreground transition-colors cursor-pointer"
+            className="h-7 px-2 rounded-lg bg-surface hover:bg-surface-raised border border-border text-muted-foreground hover:text-foreground text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
+            title={t.clips.manageFolders}
+            aria-label={t.clips.manageFolders}
           >
             <Settings2 className="size-3.5 text-primary" />
-            <span>{t.clips.manageFolders}</span>
+            <span className="hidden md:inline">{t.clips.manageFolders}</span>
           </button>
 
           <button
@@ -282,88 +416,13 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
               setEditingClip(null);
               setIsClipModalOpen(true);
             }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-background text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+            className="h-7 px-2 sm:px-2.5 rounded-lg bg-primary/15 hover:bg-primary/25 border border-primary/35 text-primary text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
+            aria-label={t.clips.newClip}
           >
-            <Plus className="size-4" />
-            <span>{t.clips.newClip}</span>
+            <Plus className="size-3.5" />
+            <span className="hidden sm:inline">{t.clips.newClip}</span>
           </button>
         </div>
-      </div>
-
-      {/* Search Bar */}
-      <div className="relative">
-        <Search className="size-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder={t.clips.searchPlaceholder}
-          className="w-full pl-10 pr-4 py-2.5 rounded-xl liquid-lens text-xs text-foreground placeholder:text-subtle-foreground outline-none focus:border-primary/60"
-        />
-      </div>
-
-      {/* Exclusive Folder Filter Pills (Zero Clip Tags) */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-        <button
-          type="button"
-          onClick={() => setSelectedFolderFilter("all")}
-          className={`px-3 py-1.5 rounded-full border shrink-0 transition-all cursor-pointer ${
-            selectedFolderFilter === "all"
-              ? "bg-primary/20 border-primary text-foreground font-medium"
-              : "border-border text-muted-foreground hover:text-foreground bg-surface"
-          }`}
-        >
-          {t.clips.allClips} ({clips.length})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSelectedFolderFilter("favorites")}
-          className={`px-3 py-1.5 rounded-full border shrink-0 transition-all cursor-pointer ${
-            selectedFolderFilter === "favorites"
-              ? "bg-amber-500/20 border-amber-500 text-amber-300 font-medium"
-              : "border-border text-muted-foreground hover:text-foreground bg-surface"
-          }`}
-        >
-          {t.clips.favorites} ({clips.filter((c) => c.is_favorite).length})
-        </button>
-
-        {folders.map((folder) => {
-          const count = clips.filter((c) => c.folder_id === folder.id).length;
-          const isSelected = selectedFolderFilter === folder.id;
-          return (
-            <button
-              key={folder.id}
-              type="button"
-              onClick={() => setSelectedFolderFilter(folder.id)}
-              className={`px-3 py-1.5 rounded-full border shrink-0 flex items-center gap-1.5 transition-all cursor-pointer ${
-                isSelected
-                  ? "text-foreground font-medium"
-                  : "border-border text-muted-foreground hover:text-foreground bg-surface"
-              }`}
-              style={{
-                backgroundColor: isSelected ? `${folder.color}25` : undefined,
-                borderColor: isSelected ? folder.color : undefined,
-              }}
-            >
-              <FolderIcon className="size-3 shrink-0" style={{ color: folder.color }} />
-              <span>{folder.name}</span>
-              <span className="text-[10px] opacity-70">({count})</span>
-            </button>
-          );
-        })}
-
-        <button
-          type="button"
-          onClick={() => setSelectedFolderFilter("unfiled")}
-          className={`px-3 py-1.5 rounded-full border shrink-0 transition-all cursor-pointer ${
-            selectedFolderFilter === "unfiled"
-              ? "bg-surface-raised border-border-strong text-foreground font-medium"
-              : "border-border text-muted-foreground hover:text-foreground bg-surface"
-          }`}
-        >
-          {t.clips.unfiled} ({clips.filter((c) => !c.folder_id).length})
-        </button>
       </div>
 
       {/* Main Content */}
@@ -372,8 +431,103 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
           <Loader2 className="size-4 animate-spin text-primary" />
           <span>{t.common.loading}</span>
         </div>
+      ) : viewMode === "list" ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* Left: Search + Compact Grouped Clips List */}
+          <div className="lg:col-span-7 min-w-0 space-y-3">
+            {searchInputBar}
+
+            {filteredClips.length === 0 ? (
+              <div className="py-12 text-center text-xs text-muted-foreground liquid-lens rounded-2xl">
+                {t.clips.emptyState}
+              </div>
+            ) : (
+              nonEmptyColumns.map((col) => {
+                const groupClips = filteredClips.filter((c) => c.kanban_status === col.id);
+                const isCollapsed = collapsed[col.id];
+
+                return (
+                  <div key={col.id} className="liquid-lens rounded-2xl overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCollapsed((prev) => ({ ...prev, [col.id]: !prev[col.id] }))
+                      }
+                      className={`${
+                        singleGroup ? "hidden lg:flex" : "flex"
+                      } w-full items-center justify-between px-3.5 py-2 bg-surface-sunken/60 hover:bg-surface-sunken/80 border-b border-border/80 transition-colors cursor-pointer text-xs font-semibold`}
+                    >
+                      <div className="flex items-center gap-2">
+                        {isCollapsed ? (
+                          <ChevronRight className="size-3.5 text-muted-foreground" />
+                        ) : (
+                          <ChevronDown className="size-3.5 text-muted-foreground" />
+                        )}
+                        <span
+                          className="size-2 rounded-full"
+                          style={{ backgroundColor: col.color }}
+                        />
+                        <span className="text-foreground">{t.clips.columns[col.id]}</span>
+                      </div>
+                      <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-surface border border-border text-muted-foreground">
+                        {groupClips.length}
+                      </span>
+                    </button>
+
+                    {(!isCollapsed || singleGroup) && (
+                      <div
+                        className={`p-1.5 divide-y divide-border/50 ${
+                          isCollapsed && singleGroup ? "lg:hidden" : ""
+                        }`}
+                      >
+                        {groupClips.map((clip) => (
+                          <ClipRow
+                            key={clip.id}
+                            clip={clip}
+                            folder={clip.folder_id ? folderMap.get(clip.folder_id) : undefined}
+                            linkedTask={linkedTaskByClipId.get(clip.id)}
+                            isSelected={activeDesktopClip?.id === clip.id}
+                            onToggleFavorite={handleToggleFavorite}
+                            onOpen={handleOpenClip}
+                            onOpenLinkedTask={onOpenTask}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Right: Always-open Master-Detail Inspector on Desktop (lg+) */}
+          <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-[68px]">
+            {activeDesktopClip ? (
+              <ClipDetailSheet
+                clip={activeDesktopClip}
+                folders={folders}
+                linkedTask={linkedTaskByClipId.get(activeDesktopClip.id)}
+                isOpen={true}
+                variant="inline"
+                onClose={() => setSelectedClipId(null)}
+                onUpdateClip={handleUpdateClip}
+                onToggleFavorite={handleToggleFavorite}
+                onConvertToTask={handleConvertToTask}
+                onOpenLinkedTask={onOpenTask}
+                onDelete={handleDelete}
+                onOpenImage={(src) => setLightboxSrc(src)}
+              />
+            ) : (
+              <div className="liquid-lens rounded-2xl p-10 text-center text-xs text-muted-foreground">
+                {t.clips.emptyState}
+              </div>
+            )}
+          </div>
+        </div>
       ) : viewMode === "kanban" ? (
         <div className="space-y-3">
+          {searchInputBar}
+
           {/* Mobile Column Tabs */}
           <div className="md:hidden flex items-center gap-1.5 overflow-x-auto pb-1">
             {COLUMNS.map((col) => {
@@ -406,57 +560,57 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
             {COLUMNS.map((col) => renderColumn(col, false))}
           </div>
         </div>
-      ) : filteredClips.length === 0 ? (
-        <div className="py-16 text-center text-xs text-muted-foreground liquid-lens rounded-2xl">
-          {t.clips.emptyState}
-        </div>
-      ) : viewMode === "list" ? (
-        <div className="liquid-lens rounded-2xl p-2 divide-y divide-border/50">
-          {filteredClips.map((clip) => (
-            <ClipRow
-              key={clip.id}
-              clip={clip}
-              folder={clip.folder_id ? folderMap.get(clip.folder_id) : undefined}
-              allFolders={folders}
-              linkedTask={linkedTaskByClipId.get(clip.id)}
-              onToggleFavorite={handleToggleFavorite}
-              onMoveColumn={handleMoveColumn}
-              onMoveFolder={handleMoveFolder}
-              onConvertToTask={handleConvertToTask}
-              onOpenLinkedTask={onOpenTask}
-              onEdit={(c) => {
-                setEditingClip(c);
-                setIsClipModalOpen(true);
-              }}
-              onDelete={handleDelete}
-              onOpenImage={(src) => setLightboxSrc(src)}
-            />
-          ))}
-        </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filteredClips.map((clip) => (
-            <ClipCard
-              key={clip.id}
-              clip={clip}
-              folder={clip.folder_id ? folderMap.get(clip.folder_id) : undefined}
-              allFolders={folders}
-              linkedTask={linkedTaskByClipId.get(clip.id)}
-              onToggleFavorite={handleToggleFavorite}
-              onMoveColumn={handleMoveColumn}
-              onMoveFolder={handleMoveFolder}
-              onConvertToTask={handleConvertToTask}
-              onOpenLinkedTask={onOpenTask}
-              onEdit={(c) => {
-                setEditingClip(c);
-                setIsClipModalOpen(true);
-              }}
-              onDelete={handleDelete}
-              onOpenImage={(src) => setLightboxSrc(src)}
-            />
-          ))}
+        <div className="space-y-3">
+          {searchInputBar}
+
+          {filteredClips.length === 0 ? (
+            <div className="py-16 text-center text-xs text-muted-foreground liquid-lens rounded-2xl">
+              {t.clips.emptyState}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {filteredClips.map((clip) => (
+                <ClipCard
+                  key={clip.id}
+                  clip={clip}
+                  folder={clip.folder_id ? folderMap.get(clip.folder_id) : undefined}
+                  allFolders={folders}
+                  linkedTask={linkedTaskByClipId.get(clip.id)}
+                  onToggleFavorite={handleToggleFavorite}
+                  onMoveColumn={handleMoveColumn}
+                  onMoveFolder={handleMoveFolder}
+                  onConvertToTask={handleConvertToTask}
+                  onOpenLinkedTask={onOpenTask}
+                  onInspect={handleOpenClip}
+                  onEdit={(c) => {
+                    setEditingClip(c);
+                    setIsClipModalOpen(true);
+                  }}
+                  onDelete={handleDelete}
+                  onOpenImage={(src) => setLightboxSrc(src)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
+
+      {/* Mobile Bottom-Sheet / Slide-Over Drawer Inspector */}
+      <ClipDetailSheet
+        clip={selectedClip}
+        folders={folders}
+        linkedTask={selectedClip ? linkedTaskByClipId.get(selectedClip.id) : undefined}
+        isOpen={isDrawerOpen && Boolean(selectedClip)}
+        variant="drawer"
+        onClose={() => setIsDrawerOpen(false)}
+        onUpdateClip={handleUpdateClip}
+        onToggleFavorite={handleToggleFavorite}
+        onConvertToTask={handleConvertToTask}
+        onOpenLinkedTask={onOpenTask}
+        onDelete={handleDelete}
+        onOpenImage={(src) => setLightboxSrc(src)}
+      />
 
       <ClipModal
         isOpen={isClipModalOpen}

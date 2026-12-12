@@ -27,6 +27,7 @@ interface ClipCardProps {
   onConvertToTask: (clip: Clip) => void;
   onOpenLinkedTask: (task: Task) => void;
   onEdit: (clip: Clip) => void;
+  onInspect?: (clip: Clip) => void;
   onDelete: (clip: Clip) => void;
   onOpenImage: (src: string) => void;
   onDragStart?: (e: React.DragEvent, id: string) => void;
@@ -45,6 +46,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
   onConvertToTask,
   onOpenLinkedTask,
   onEdit,
+  onInspect,
   onDelete,
   onOpenImage,
   onDragStart,
@@ -72,18 +74,19 @@ export const ClipCard: React.FC<ClipCardProps> = ({
     <div
       draggable={Boolean(onDragStart)}
       onDragStart={(e) => onDragStart?.(e, clip.id)}
-      className={`relative liquid-lens rounded-xl p-3 space-y-2.5 border border-border hover:border-border-strong transition-all shadow-sm ${
-        menuOpen ? "z-30" : ""
-      }`}
+      onClick={() => onInspect?.(clip)}
+      className={`relative bg-surface-raised/65 hover:bg-surface-raised rounded-xl p-3 space-y-2.5 border border-border hover:border-border-strong transition-all shadow-[0_6px_18px_-8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.03)] ${
+        onInspect ? "cursor-pointer" : ""
+      } ${menuOpen ? "z-30" : ""}`}
     >
       {/* Top Meta Row */}
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground truncate">
+        <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-surface-sunken border border-border text-[10px] font-mono text-primary/90 truncate">
           {clip.kind === "image" && <ImageIcon className="size-3 text-primary shrink-0" />}
           <span className="truncate">{clip.host || (clip.kind === "image" ? "image" : "clip")}</span>
         </span>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
             onClick={() => onToggleFavorite(clip)}
@@ -213,7 +216,10 @@ export const ClipCard: React.FC<ClipCardProps> = ({
 
       {/* Image Preview (Storage or OG Image) */}
       {hasPreviewImage && (
-        <div className="rounded-lg overflow-hidden border border-border bg-surface-sunken">
+        <div
+          className="rounded-lg overflow-hidden border border-border bg-surface-sunken"
+          onClick={(e) => e.stopPropagation()}
+        >
           <StorageImage
             storagePath={clip.storage_path}
             fallbackUrl={clip.og_image_url}
@@ -230,6 +236,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
           href={safeUrl}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
           className="block w-full text-left text-xs font-semibold text-foreground hover:text-primary transition-colors line-clamp-2 leading-snug cursor-pointer"
         >
           {clip.title}
@@ -247,13 +254,16 @@ export const ClipCard: React.FC<ClipCardProps> = ({
       )}
 
       {clip.notes && (
-        <p className="text-[11px] text-muted-foreground bg-background/50 p-2 rounded-lg border-l-2 border-primary/50 line-clamp-2">
+        <p className="text-[11px] text-muted-foreground surface-sunken-well p-2 rounded-lg border-l-2 border-l-primary/60 line-clamp-2">
           {clip.notes}
         </p>
       )}
 
       {/* Footer: Folder Badge + Touch-Accessible Primary Actions */}
-      <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
+      <div
+        className="flex items-center justify-between gap-2 pt-2 border-t border-border"
+        onClick={(e) => e.stopPropagation()}
+      >
         {folder ? (
           <span
             className="px-2 py-0.5 rounded-md text-[10px] font-medium inline-flex items-center gap-1 max-w-[120px]"

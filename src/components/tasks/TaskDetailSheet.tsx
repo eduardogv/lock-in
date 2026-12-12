@@ -435,7 +435,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
 
         {/* 2-Column Sunken Meta Tiles */}
         <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="p-2.5 rounded-xl bg-surface-sunken border border-border/80">
+          <div className="p-2.5 rounded-xl surface-sunken-well">
             <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground/75">
               {t.tasks.sheet.dueDate}
             </div>
@@ -491,7 +491,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
             </div>
           </div>
 
-          <div className="p-2.5 rounded-xl bg-surface-sunken border border-border/80">
+          <div className="p-2.5 rounded-xl surface-sunken-well">
             <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground/75">
               {t.tasks.sheet.tags}
             </div>
@@ -549,7 +549,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
 
         {/* Sleek URL Bar */}
         {safeUrl && (
-          <div className="px-2.5 py-2 rounded-xl bg-surface-sunken border border-border/80 flex items-center justify-between gap-2 text-xs">
+          <div className="px-2.5 py-2 rounded-xl surface-sunken-well flex items-center justify-between gap-2 text-xs">
             <span className="font-mono text-[11px] truncate text-[#a7a3ff] select-all">
               {safeUrl}
             </span>
@@ -566,7 +566,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
         )}
 
         {/* Sunken Description Box */}
-        <div className="rounded-xl bg-surface-sunken border border-border/80 focus-within:border-primary/45 transition-colors">
+        <div className="rounded-xl surface-sunken-well focus-within:border-primary/45 transition-colors">
           <textarea
             rows={3}
             value={description}

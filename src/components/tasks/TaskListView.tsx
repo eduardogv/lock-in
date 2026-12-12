@@ -81,7 +81,7 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
                 }
                 className={`${
                   singleGroup ? "hidden lg:flex" : "flex"
-                } w-full items-center justify-between px-3.5 py-2 bg-surface-sunken/50 hover:bg-surface-sunken/70 transition-colors cursor-pointer text-xs font-semibold`}
+                } w-full items-center justify-between px-3.5 py-2 bg-surface-sunken/60 hover:bg-surface-sunken/80 border-b border-border/80 transition-colors cursor-pointer text-xs font-semibold`}
               >
                 <div className="flex items-center gap-2">
                   {isCollapsed ? (

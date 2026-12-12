@@ -48,8 +48,8 @@ export const TaskRow: React.FC<TaskRowProps> = ({
       }}
       className={`flex items-center gap-2.5 px-2.5 lg:px-3 py-2.5 lg:py-2 rounded-lg cursor-pointer transition-colors ${
         isSelected
-          ? "lg:bg-primary/15"
-          : "hover:bg-surface-raised/50 active:bg-white/5"
+          ? "lg:bg-primary/[0.18] lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] active:bg-primary/15"
+          : "hover:bg-surface-raised/60 active:bg-primary/15"
       } ${isDone ? "opacity-75" : ""}`}
     >
       <button
