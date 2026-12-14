@@ -4,6 +4,7 @@ import {
   User,
   Globe,
   Type,
+  Palette,
   Smartphone,
   Copy,
   Check,
@@ -19,6 +20,8 @@ import { useAuth } from "../../context/AuthContext";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useTextSize } from "../../context/TextSizeContext";
+import { useTheme } from "../../context/ThemeContext";
+import { THEMES } from "../../lib/themes";
 import { SUPABASE_URL } from "../../lib/supabase";
 import { APP_VERSION } from "../../lib/version";
 import type { Language, TextSize } from "../../types/database";
@@ -27,6 +30,7 @@ export const SettingsView: React.FC = () => {
   const { t, lang, setLang } = useTranslation();
   const confirm = useConfirm();
   const { textSize, setTextSize } = useTextSize();
+  const { theme, setTheme } = useTheme();
   const { user, profile, updateProfile, regenerateIngestToken, signOut } = useAuth();
   const queryClient = useQueryClient();
 
@@ -159,7 +163,7 @@ export const SettingsView: React.FC = () => {
           <button
             type="button"
             onClick={() => signOut().catch(console.error)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 text-xs font-medium cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-300 hover:bg-rose-500/20 text-xs font-medium cursor-pointer"
           >
             <LogOut className="size-3.5" />
             <span>{t.auth.signOut}</span>
@@ -185,14 +189,72 @@ export const SettingsView: React.FC = () => {
           </div>
           <button
             type="submit"
-            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-background text-xs font-semibold cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold cursor-pointer"
           >
             {profileSaved ? t.settings.profileSaved : t.settings.saveProfile}
           </button>
         </form>
       </section>
 
-      {/* 2. Language & Typography */}
+      {/* 2. Theme */}
+      <section className="liquid-lens rounded-2xl p-5 space-y-3">
+        <div className="flex items-center gap-2">
+          <Palette className="size-4 text-primary" />
+          <h3 className="text-sm font-semibold text-foreground">{t.settings.themeTitle}</h3>
+        </div>
+        <p className="text-xs text-muted-foreground">{t.settings.themeDesc}</p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-1">
+          {THEMES.map((opt) => {
+            const isSelected = theme === opt.id;
+            const modeLabel =
+              opt.mode === "light" ? t.settings.themeModeLight : t.settings.themeModeDark;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setTheme(opt.id)}
+                className={`flex items-center justify-between gap-2.5 p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                  isSelected
+                    ? "bg-primary/15 border-primary/50 text-foreground"
+                    : "bg-surface border-border text-muted-foreground hover:text-foreground hover:border-border-strong"
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className="flex h-7 w-9 shrink-0 overflow-hidden rounded-lg border border-black/15"
+                    aria-hidden="true"
+                  >
+                    <span className="h-full w-1/3" style={{ backgroundColor: opt.swatches.bg }} />
+                    <span
+                      className="h-full w-1/3"
+                      style={{ backgroundColor: opt.swatches.surface }}
+                    />
+                    <span
+                      className="h-full w-1/3 flex items-center justify-center"
+                      style={{ backgroundColor: opt.swatches.raised }}
+                    >
+                      <span
+                        className="size-2 rounded-full"
+                        style={{ backgroundColor: opt.swatches.primary }}
+                      />
+                    </span>
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-foreground truncate">
+                      {t.settings.themes[opt.id]}
+                    </div>
+                    <div className="text-[10px] font-mono text-muted-foreground">{modeLabel}</div>
+                  </div>
+                </div>
+                {isSelected && <Check className="size-3.5 text-primary shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 3. Language & Typography */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <section className="liquid-lens rounded-2xl p-5 space-y-3">
           <div className="flex items-center gap-2">
@@ -286,7 +348,7 @@ export const SettingsView: React.FC = () => {
               className="px-3 py-2 rounded-xl bg-surface border border-border text-xs text-foreground hover:bg-surface-raised flex items-center gap-1.5 shrink-0 cursor-pointer"
             >
               {copiedKey === "url" ? (
-                <Check className="size-3.5 text-emerald-400" />
+                <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
               ) : (
                 <Copy className="size-3.5" />
               )}
@@ -325,7 +387,7 @@ export const SettingsView: React.FC = () => {
               className="px-3 py-2 rounded-xl bg-surface border border-border text-xs text-foreground hover:bg-surface-raised flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               {copiedKey === "token" ? (
-                <Check className="size-3.5 text-emerald-400" />
+                <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
               ) : (
                 <Copy className="size-3.5" />
               )}
@@ -336,7 +398,7 @@ export const SettingsView: React.FC = () => {
               type="button"
               onClick={handleRegenerate}
               disabled={isRegenerating}
-              className="px-3 py-2 rounded-xl bg-surface border border-border text-xs text-amber-300 hover:bg-amber-500/10 flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-surface border border-border text-xs text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`size-3.5 ${isRegenerating ? "animate-spin" : ""}`} />
               <span>{t.settings.regenerateToken}</span>
@@ -371,7 +433,7 @@ export const SettingsView: React.FC = () => {
             <button
               type="submit"
               disabled={isTesting || !ingestToken || !testUrl.trim()}
-              className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-background text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               {isTesting ? (
                 <Loader2 className="size-3.5 animate-spin" />
@@ -385,8 +447,8 @@ export const SettingsView: React.FC = () => {
               <span
                 className={`text-xs font-mono px-2.5 py-1 rounded-lg border ${
                   testResult.ok
-                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                    : "bg-rose-500/10 border-rose-500/30 text-rose-300"
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                    : "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300"
                 }`}
               >
                 {testResult.message}

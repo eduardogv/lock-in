@@ -179,7 +179,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       onSelectTab(item.id);
                       onClose();
                     }}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs text-foreground hover:bg-white/5 transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs text-foreground hover:bg-foreground/[0.06] transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-2.5">
                       <Icon className="size-4 text-primary" />
@@ -209,7 +209,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     onSelectTask(tsk);
                     onClose();
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-foreground hover:bg-white/5 transition-colors text-left cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-foreground hover:bg-foreground/[0.06] transition-colors text-left cursor-pointer"
                 >
                   <CheckSquare className="size-3.5 text-primary shrink-0" />
                   <span className="truncate flex-1">{tsk.title}</span>
@@ -234,7 +234,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     }
                     onClose();
                   }}
-                  className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs text-foreground hover:bg-white/5 transition-colors text-left cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs text-foreground hover:bg-foreground/[0.06] transition-colors text-left cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Bookmark className="size-3.5 text-primary shrink-0" />

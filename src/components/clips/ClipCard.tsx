@@ -75,7 +75,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
       draggable={Boolean(onDragStart)}
       onDragStart={(e) => onDragStart?.(e, clip.id)}
       onClick={() => onInspect?.(clip)}
-      className={`relative bg-surface-raised/65 hover:bg-surface-raised rounded-xl p-3 space-y-2.5 border border-border hover:border-border-strong transition-all shadow-[0_6px_18px_-8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.03)] ${
+      className={`relative bg-surface-raised/65 hover:bg-surface-raised rounded-xl p-3 space-y-2.5 border border-border hover:border-border-strong transition-all shadow-[var(--shadow-lens)] ${
         onInspect ? "cursor-pointer" : ""
       } ${menuOpen ? "z-30" : ""}`}
     >
@@ -104,14 +104,14 @@ export const ClipCard: React.FC<ClipCardProps> = ({
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
-              className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/5 cursor-pointer"
+              className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] cursor-pointer"
               aria-label={t.common.moreActions}
             >
               <MoreHorizontal className="size-4" />
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 top-full mt-1 w-48 rounded-xl border border-border-strong bg-[#141418] shadow-2xl p-1.5 z-40 space-y-0.5 max-h-80 overflow-y-auto">
+              <div className="absolute right-0 top-full mt-1 w-48 rounded-xl border border-border-strong bg-surface-raised shadow-2xl p-1.5 z-40 space-y-0.5 max-h-80 overflow-y-auto">
                 <div className="px-2 py-1 text-[10px] font-mono uppercase text-muted-foreground">
                   {t.clips.actions.moveTo}
                 </div>
@@ -123,7 +123,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
                       setMenuOpen(false);
                       onMoveColumn(clip, col);
                     }}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-foreground hover:bg-white/5 text-left cursor-pointer"
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-foreground hover:bg-foreground/[0.06] text-left cursor-pointer"
                   >
                     <ArrowRight className="size-3 text-primary" />
                     <span>{t.clips.columns[col]}</span>
@@ -145,7 +145,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
                       className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-left cursor-pointer ${
                         !clip.folder_id
                           ? "bg-primary/15 text-primary"
-                          : "text-foreground hover:bg-white/5"
+                          : "text-foreground hover:bg-foreground/[0.06]"
                       }`}
                     >
                       <FolderIcon className="size-3 text-muted-foreground" />
@@ -162,7 +162,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
                         className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-left cursor-pointer ${
                           clip.folder_id === f.id
                             ? "bg-primary/15 text-primary"
-                            : "text-foreground hover:bg-white/5"
+                            : "text-foreground hover:bg-foreground/[0.06]"
                         }`}
                       >
                         <FolderIcon className="size-3 shrink-0" style={{ color: f.color }} />
@@ -180,7 +180,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
                       setMenuOpen(false);
                       onConvertToTask(clip);
                     }}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-foreground hover:bg-white/5 text-left cursor-pointer"
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-foreground hover:bg-foreground/[0.06] text-left cursor-pointer"
                   >
                     <CheckSquare className="size-3.5 text-primary" />
                     <span>{t.clips.actions.convertAgain}</span>
@@ -192,7 +192,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
                     setMenuOpen(false);
                     onEdit(clip);
                   }}
-                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-foreground hover:bg-white/5 text-left cursor-pointer"
+                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-foreground hover:bg-foreground/[0.06] text-left cursor-pointer"
                 >
                   <Pencil className="size-3.5 text-muted-foreground" />
                   <span>{t.clips.actions.editClip}</span>
@@ -289,8 +289,8 @@ export const ClipCard: React.FC<ClipCardProps> = ({
               onClick={() => onOpenLinkedTask(linkedTask)}
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                 linkedTask.status === "done"
-                  ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/20"
-                  : "bg-emerald-500/15 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25"
+                  ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400/80 hover:bg-emerald-500/20"
+                  : "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/25"
               }`}
               title={t.clips.actions.openLinkedTask}
             >
@@ -318,7 +318,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
               href={safeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] transition-colors cursor-pointer"
               title={t.clips.actions.openLink}
             >
               <ExternalLink className="size-3 shrink-0" />

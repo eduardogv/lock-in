@@ -139,7 +139,7 @@ export const TagCombobox: React.FC<TagComboboxProps> = ({
       </div>
 
       {isOpen && totalOptions > 0 && (
-        <div className="absolute left-0 right-0 top-full mt-1 max-h-44 overflow-y-auto rounded-xl border border-border-strong bg-[#141418] shadow-xl p-1 z-50">
+        <div className="absolute left-0 right-0 top-full mt-1 max-h-44 overflow-y-auto rounded-xl border border-border-strong bg-surface-raised shadow-xl p-1 z-50">
           {suggestions.map((tag, idx) => (
             <button
               key={tag}
@@ -148,7 +148,7 @@ export const TagCombobox: React.FC<TagComboboxProps> = ({
               className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left cursor-pointer ${
                 idx === highlightedIndex
                   ? "bg-primary/20 text-foreground"
-                  : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
+                  : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
               }`}
             >
               <Hash className="size-3 text-primary" />
@@ -163,7 +163,7 @@ export const TagCombobox: React.FC<TagComboboxProps> = ({
               className={`w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs text-left cursor-pointer ${
                 highlightedIndex === suggestions.length
                   ? "bg-primary/20 text-primary"
-                  : "text-primary hover:bg-white/5"
+                  : "text-primary hover:bg-foreground/[0.06]"
               }`}
             >
               <Plus className="size-3" />

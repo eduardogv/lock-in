@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark" style="background-color: #121216;">
+<html lang="en" class="dark" data-theme="obsidian-violet">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -16,20 +16,57 @@
     <title>Lock In</title>
     <script>
       (function () {
+        var root = document.documentElement;
         try {
           var size = localStorage.getItem("lockin_text_size");
           if (size === "normal" || size === "comfortable" || size === "large" || size === "xlarge") {
-            document.documentElement.setAttribute("data-text-size", size);
+            root.setAttribute("data-text-size", size);
           } else {
-            document.documentElement.setAttribute("data-text-size", "normal");
+            root.setAttribute("data-text-size", "normal");
           }
         } catch (e) {
-          document.documentElement.setAttribute("data-text-size", "normal");
+          root.setAttribute("data-text-size", "normal");
+        }
+
+        var themeMap = {
+          "obsidian-violet": { mode: "dark", color: "#121216", primary: "#8b87ff", ring2: "#f3f3f5" },
+          "warm-alabaster": { mode: "light", color: "#f5f4f1", primary: "#635bff", ring2: "#18181b" },
+          "frost-porcelain": { mode: "light", color: "#f1f4f9", primary: "#2563eb", ring2: "#0f172a" },
+          "midnight-carbon": { mode: "dark", color: "#0a0a0c", primary: "#38bdf8", ring2: "#f4f4f6" },
+          "solar-cobalt": { mode: "dark", color: "#0b111c", primary: "#5b8def", ring2: "#f0f5ff" },
+          "twilight-indigo": { mode: "dark", color: "#0f121d", primary: "#f4718f", ring2: "#f1f4fc" }
+        };
+        var themeId = "obsidian-violet";
+        try {
+          var savedTheme = localStorage.getItem("lockin_theme");
+          if (savedTheme && themeMap[savedTheme]) {
+            themeId = savedTheme;
+          }
+        } catch (e) {
+          themeId = "obsidian-violet";
+        }
+        var meta = themeMap[themeId];
+        root.setAttribute("data-theme", themeId);
+        if (meta.mode === "dark") {
+          root.classList.add("dark");
+        } else {
+          root.classList.remove("dark");
+        }
+        root.style.colorScheme = meta.mode;
+        root.style.backgroundColor = meta.color;
+        var themeColorMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeColorMeta) {
+          themeColorMeta.setAttribute("content", meta.color);
+        }
+        var faviconLink = document.querySelector('link[rel="icon"]');
+        if (faviconLink) {
+          var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none"><rect width="512" height="512" rx="112" fill="' + meta.color + '"/><path d="M124 202V150C124 135.6 135.6 124 150 124H202" stroke="' + meta.ring2 + '" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><path d="M310 124H362C376.4 124 388 135.6 388 150V202" stroke="' + meta.ring2 + '" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><path d="M388 310V362C388 376.4 376.4 388 362 388H310" stroke="' + meta.ring2 + '" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><path d="M202 388H150C135.6 388 124 376.4 124 362V310" stroke="' + meta.ring2 + '" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><circle cx="256" cy="256" r="56" fill="' + meta.primary + '"/></svg>';
+          faviconLink.setAttribute("href", "data:image/svg+xml," + encodeURIComponent(svg));
         }
       })();
     </script>
   </head>
-  <body class="bg-background text-foreground antialiased min-h-dvh" style="background-color: #121216;">
+  <body class="bg-background text-foreground antialiased min-h-dvh">
     <div id="root" class="min-h-dvh bg-background"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

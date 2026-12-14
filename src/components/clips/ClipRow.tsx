@@ -42,7 +42,7 @@ export const ClipRow: React.FC<ClipRowProps> = ({
       }}
       className={`flex items-center gap-2.5 px-2.5 lg:px-3 py-2.5 lg:py-2 rounded-lg cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 ${
         isSelected
-          ? "lg:bg-primary/[0.18] lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] active:bg-primary/15"
+          ? "lg:bg-primary/[0.14] dark:lg:bg-primary/[0.18] lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] active:bg-primary/15"
           : "hover:bg-surface-raised/60 active:bg-primary/15"
       }`}
     >
@@ -99,9 +99,9 @@ export const ClipRow: React.FC<ClipRowProps> = ({
 
         {(hostLabel || linkedTask) && (
           <div className="flex lg:hidden items-center gap-2 mt-0.5 text-[11px] font-mono text-muted-foreground">
-            {hostLabel && <span className="text-[#a7a3ff] truncate">{hostLabel}</span>}
+            {hostLabel && <span className="text-primary truncate">{hostLabel}</span>}
             {linkedTask && (
-              <span className="text-emerald-400 shrink-0">
+              <span className="text-emerald-700 dark:text-emerald-400 shrink-0">
                 {linkedTask.status === "done"
                   ? `${t.clips.actions.inTasks} (${t.clips.actions.inTasksDone})`
                   : t.clips.actions.inTasks}
@@ -123,8 +123,8 @@ export const ClipRow: React.FC<ClipRowProps> = ({
               }}
               className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium whitespace-nowrap border transition-colors cursor-pointer ${
                 linkedTask.status === "done"
-                  ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/20"
-                  : "bg-emerald-500/15 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25"
+                  ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400/80 hover:bg-emerald-500/20"
+                  : "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/25"
               }`}
               title={t.clips.actions.openLinkedTask}
             >

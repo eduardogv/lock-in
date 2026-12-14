@@ -2,6 +2,14 @@ export type Language = "en" | "es";
 
 export type TextSize = "normal" | "comfortable" | "large" | "xlarge";
 
+export type ThemeId =
+  | "obsidian-violet"
+  | "warm-alabaster"
+  | "frost-porcelain"
+  | "midnight-carbon"
+  | "solar-cobalt"
+  | "twilight-indigo";
+
 export type TabId = "dashboard" | "clips" | "tasks" | "calendar" | "settings";
 
 export type ClipKind = "url" | "image";

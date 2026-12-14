@@ -8,27 +8,28 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: "#121216",
-        surface: "#18181f",
-        "surface-raised": "#1f1f28",
-        "surface-sunken": "#0e0e12",
-        card: "#1f1f28",
-        "card-hover": "#262632",
-        foreground: "#f5f5f7",
-        "muted-foreground": "#a1a1aa",
-        "subtle-foreground": "#71717a",
+        background: "rgb(var(--color-background) / <alpha-value>)",
+        surface: "rgb(var(--color-surface) / <alpha-value>)",
+        "surface-raised": "rgb(var(--color-surface-raised) / <alpha-value>)",
+        "surface-sunken": "rgb(var(--color-surface-sunken) / <alpha-value>)",
+        card: "rgb(var(--color-card) / <alpha-value>)",
+        "card-hover": "rgb(var(--color-card-hover) / <alpha-value>)",
+        foreground: "rgb(var(--color-foreground) / <alpha-value>)",
+        "muted-foreground": "rgb(var(--color-muted-foreground) / <alpha-value>)",
+        "subtle-foreground": "rgb(var(--color-subtle-foreground) / <alpha-value>)",
         border: ({ opacityValue }) =>
           opacityValue !== undefined
-            ? `rgba(255, 255, 255, ${(0.07 * Number(opacityValue)).toFixed(4)})`
-            : "rgba(255, 255, 255, 0.07)",
+            ? `rgb(var(--color-border-rgb) / calc(var(--border-alpha) * ${opacityValue}))`
+            : "rgb(var(--color-border-rgb) / var(--border-alpha))",
         "border-strong": ({ opacityValue }) =>
           opacityValue !== undefined
-            ? `rgba(255, 255, 255, ${(0.13 * Number(opacityValue)).toFixed(4)})`
-            : "rgba(255, 255, 255, 0.13)",
+            ? `rgb(var(--color-border-rgb) / calc(var(--border-strong-alpha) * ${opacityValue}))`
+            : "rgb(var(--color-border-rgb) / var(--border-strong-alpha))",
         primary: {
-          DEFAULT: "#8b87ff",
-          hover: "#9d99ff",
-          subtle: "rgba(139, 135, 255, 0.15)",
+          DEFAULT: "rgb(var(--color-primary) / <alpha-value>)",
+          hover: "rgb(var(--color-primary-hover) / <alpha-value>)",
+          foreground: "rgb(var(--color-primary-foreground) / <alpha-value>)",
+          subtle: "rgb(var(--color-primary) / 0.15)",
         },
         success: "#10b981",
         warning: "#f59e0b",
@@ -43,8 +44,8 @@ export default {
         mono: ["Geist Mono", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       boxShadow: {
-        dock: "0 10px 30px -5px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08)",
-        glass: "0 8px 32px 0 rgba(0, 0, 0, 0.37)",
+        dock: "var(--shadow-dock)",
+        glass: "var(--shadow-glass)",
       },
     },
   },

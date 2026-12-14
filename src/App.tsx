@@ -5,6 +5,7 @@ import { queryClient } from "./lib/queryClient";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { LanguageProvider, useTranslation } from "./i18n/LanguageContext";
 import { TextSizeProvider } from "./context/TextSizeContext";
+import { ThemeProvider } from "./context/ThemeContext";
 import { ConfirmProvider } from "./context/ConfirmContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { useRealtimeSync } from "./hooks/useRealtimeSync";
@@ -202,11 +203,13 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <LanguageProvider>
         <ConfirmProvider>
-          <TextSizeProvider>
-            <AuthProvider>
-              <AppContent />
-            </AuthProvider>
-          </TextSizeProvider>
+          <ThemeProvider>
+            <TextSizeProvider>
+              <AuthProvider>
+                <AppContent />
+              </AuthProvider>
+            </TextSizeProvider>
+          </ThemeProvider>
         </ConfirmProvider>
       </LanguageProvider>
     </QueryClientProvider>

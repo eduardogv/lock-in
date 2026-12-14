@@ -10,6 +10,13 @@ import {
   resolveTaskFolderId,
 } from "../src/lib/utils";
 import { getMondayWeekDays, getMonthGrid42 } from "../src/lib/calendarUtils";
+import {
+  THEMES,
+  DEFAULT_THEME_ID,
+  isValidThemeId,
+  getThemeDefinition,
+  buildThemeFaviconDataUri,
+} from "../src/lib/themes";
 import { translations } from "../src/i18n/translations";
 
 describe("Core utilities", () => {
@@ -137,5 +144,34 @@ describe("i18n parity", () => {
     const enKeys = collectKeys(translations.en as unknown as Record<string, unknown>);
     const esKeys = collectKeys(translations.es as unknown as Record<string, unknown>);
     expect(esKeys).toEqual(enKeys);
+  });
+});
+
+describe("Theme registry", () => {
+  it("exposes all 6 themes with valid definitions and default theme", () => {
+    expect(THEMES).toHaveLength(6);
+    expect(DEFAULT_THEME_ID).toBe("obsidian-violet");
+    expect(isValidThemeId("obsidian-violet")).toBe(true);
+    expect(isValidThemeId("warm-alabaster")).toBe(true);
+    expect(isValidThemeId("frost-porcelain")).toBe(true);
+    expect(isValidThemeId("midnight-carbon")).toBe(true);
+    expect(isValidThemeId("solar-cobalt")).toBe(true);
+    expect(isValidThemeId("twilight-indigo")).toBe(true);
+    expect(isValidThemeId("smoked-espresso")).toBe(false);
+    expect(isValidThemeId("unknown-theme")).toBe(false);
+    expect(getThemeDefinition("warm-alabaster").mode).toBe("light");
+    expect(getThemeDefinition("frost-porcelain").mode).toBe("light");
+    expect(getThemeDefinition("solar-cobalt").mode).toBe("dark");
+    const favicon = buildThemeFaviconDataUri(getThemeDefinition("solar-cobalt"));
+    expect(favicon.startsWith("data:image/svg+xml,")).toBe(true);
+    expect(decodeURIComponent(favicon)).toContain("#5b8def");
+    expect(decodeURIComponent(favicon)).toContain('r="56"');
+  });
+
+  it("has localized labels in both en and es for every registered theme", () => {
+    for (const item of THEMES) {
+      expect(translations.en.settings.themes[item.id]).toBeTruthy();
+      expect(translations.es.settings.themes[item.id]).toBeTruthy();
+    }
   });
 });

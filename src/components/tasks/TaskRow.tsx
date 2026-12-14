@@ -48,7 +48,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
       }}
       className={`flex items-center gap-2.5 px-2.5 lg:px-3 py-2.5 lg:py-2 rounded-lg cursor-pointer transition-colors ${
         isSelected
-          ? "lg:bg-primary/[0.18] lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] active:bg-primary/15"
+          ? "lg:bg-primary/[0.14] dark:lg:bg-primary/[0.18] lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] active:bg-primary/15"
           : "hover:bg-surface-raised/60 active:bg-primary/15"
       } ${isDone ? "opacity-75" : ""}`}
     >
@@ -60,7 +60,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
         }}
         className={`size-[18px] lg:size-4 shrink-0 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
           isDone
-            ? "bg-emerald-500 border-emerald-500 text-background"
+            ? "bg-emerald-500 border-emerald-500 text-white"
             : "border-muted-foreground/45 hover:border-foreground bg-transparent"
         }`}
         aria-label={isDone ? "Mark incomplete" : "Mark complete"}
@@ -91,7 +91,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
 
         {(urlHost || task.due_date) && (
           <div className="flex lg:hidden items-center gap-2 mt-0.5 text-[11px] font-mono text-muted-foreground">
-            {urlHost && <span className="text-[#a7a3ff] truncate">{urlHost}</span>}
+            {urlHost && <span className="text-primary truncate">{urlHost}</span>}
             {task.due_date && <span className="shrink-0">{task.due_date}</span>}
           </div>
         )}

@@ -201,7 +201,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting || !title.trim()}
-              className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-background font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               <Plus className="size-3.5" />
               <span>{t.tasks.modal.createButton}</span>

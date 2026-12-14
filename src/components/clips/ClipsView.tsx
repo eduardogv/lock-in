@@ -303,7 +303,7 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
               onClick={() => setSelectedFolderFilter("favorites")}
               className={`px-2.5 py-1 rounded-full border shrink-0 inline-flex items-center gap-1 transition-colors cursor-pointer ${
                 selectedFolderFilter === "favorites"
-                  ? "bg-amber-500/20 border-amber-500/50 text-amber-300 font-medium"
+                  ? "bg-amber-500/20 border-amber-500/50 text-amber-700 dark:text-amber-300 font-medium"
                   : "bg-surface/80 border-border text-muted-foreground hover:text-foreground"
               }`}
             >

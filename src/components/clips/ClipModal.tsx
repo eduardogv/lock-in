@@ -316,7 +316,7 @@ export const ClipModal: React.FC<ClipModalProps> = ({
           </div>
 
           {errorMsg && (
-            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300">
               {errorMsg}
             </div>
           )}
@@ -332,7 +332,7 @@ export const ClipModal: React.FC<ClipModalProps> = ({
             <button
               type="submit"
               disabled={isPending}
-              className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-background font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               {isPending && <Loader2 className="size-3.5 animate-spin" />}
               <span>{t.common.save}</span>

@@ -278,7 +278,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ externalCreateTrigge
             onClick={handleToggleShowTasks}
             className={`px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
               showTasks
-                ? "bg-surface border-border text-primary hover:bg-white/5"
+                ? "bg-surface border-border text-primary hover:bg-foreground/[0.06]"
                 : "bg-surface/50 border-dashed border-border text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -293,7 +293,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ externalCreateTrigge
           <button
             type="button"
             onClick={() => openCreateModalForSlot(selectedDate)}
-            className="px-3.5 py-1.5 rounded-xl bg-primary text-background font-semibold hover:bg-primary-hover transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer text-xs"
+            className="px-3.5 py-1.5 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-primary-hover transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer text-xs"
           >
             <Plus className="size-3.5 stroke-[2.5]" />
             <span>{t.calendar.newEvent}</span>
@@ -320,7 +320,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ externalCreateTrigge
             <button
               type="button"
               onClick={handleToday}
-              className="px-2.5 py-1 rounded-lg border border-border bg-surface text-xs font-medium text-foreground hover:bg-white/5 cursor-pointer"
+              className="px-2.5 py-1 rounded-lg border border-border bg-surface text-xs font-medium text-foreground hover:bg-foreground/[0.06] cursor-pointer"
             >
               {t.calendar.today}
             </button>
@@ -395,7 +395,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ externalCreateTrigge
                       </span>
                       <span
                         className={`grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums ${
-                          isToday ? "bg-primary text-background font-bold" : "text-foreground"
+                          isToday ? "bg-primary text-primary-foreground font-bold" : "text-foreground"
                         }`}
                       >
                         {day.getDate()}
@@ -480,7 +480,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ externalCreateTrigge
                           key={idx}
                           type="button"
                           onClick={() => openCreateModalForSlot(day, HOUR_START + idx)}
-                          className="block w-full cursor-pointer border-b border-border/50 hover:bg-white/[0.03]"
+                          className="block w-full cursor-pointer border-b border-border/50 hover:bg-foreground/[0.04]"
                           style={{ height: HOUR_HEIGHT }}
                           aria-label={`Add event at ${HOUR_START + idx}:00`}
                         />
@@ -597,13 +597,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ externalCreateTrigge
                     type="button"
                     onClick={() => setSelectedDate(cell.date)}
                     className={`min-h-[68px] sm:min-h-[96px] p-1.5 sm:p-2 border-r border-b border-border/60 flex flex-col justify-between text-left transition-colors cursor-pointer ${
-                      cell.isSelected ? "bg-primary/15" : "hover:bg-white/[0.03]"
+                      cell.isSelected ? "bg-primary/15" : "hover:bg-foreground/[0.04]"
                     } ${!cell.isCurrentMonth ? "opacity-35" : ""}`}
                   >
                     <span
                       className={`text-xs font-mono ${
                         cell.isToday
-                          ? "size-6 rounded-full bg-primary text-background flex items-center justify-center font-bold"
+                          ? "size-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold"
                           : cell.isSelected
                           ? "text-primary font-bold"
                           : "text-foreground"
@@ -796,7 +796,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ externalCreateTrigge
                     key={idx}
                     type="button"
                     onClick={() => openCreateModalForSlot(selectedDate, HOUR_START + idx)}
-                    className="block w-full border-b border-border/50 hover:bg-white/[0.03] cursor-pointer"
+                    className="block w-full border-b border-border/50 hover:bg-foreground/[0.04] cursor-pointer"
                     style={{ height: HOUR_HEIGHT }}
                     aria-label={`Add event at ${HOUR_START + idx}:00`}
                   />

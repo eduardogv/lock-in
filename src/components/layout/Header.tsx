@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Search, Settings, LogOut, Type, Globe } from "lucide-react";
+import { Search, Settings, LogOut, Type, Globe, Palette } from "lucide-react";
 import { LockInLogo } from "../common/LockInLogo";
 import type { TabId, TextSize } from "../../types/database";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { useTextSize } from "../../context/TextSizeContext";
+import { useTheme } from "../../context/ThemeContext";
+import { THEMES } from "../../lib/themes";
 import { useAuth } from "../../context/AuthContext";
 
 interface HeaderProps {
@@ -19,6 +21,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const { t, lang, setLang } = useTranslation();
   const { textSize, setTextSize, scalePercent } = useTextSize();
+  const { theme, setTheme } = useTheme();
   const { user, profile, signOut, updateProfile } = useAuth();
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
@@ -119,7 +122,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => setIsUserMenuOpen((prev) => !prev)}
-              className="focus-ring flex size-8 cursor-pointer items-center justify-center rounded-full bg-[#27233d] border border-primary/40 text-[#c7d2fe] font-semibold text-xs transition-transform hover:scale-105 active:scale-95"
+              className="focus-ring flex size-8 cursor-pointer items-center justify-center rounded-full bg-primary/15 border border-primary/40 text-primary font-semibold text-xs transition-transform hover:scale-105 active:scale-95"
               aria-label="User menu"
               aria-expanded={isUserMenuOpen}
             >
@@ -127,7 +130,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
 
             {isUserMenuOpen && (
-              <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-border-strong bg-[#141418] shadow-2xl p-2 z-50">
+              <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-border-strong bg-surface-raised shadow-2xl p-2 z-50">
                 <div className="flex flex-col gap-0.5 px-3 py-2">
                   <span className="text-sm font-medium text-foreground truncate">{displayName}</span>
                   <span className="truncate text-xs text-muted-foreground">{userEmail}</span>
@@ -141,7 +144,7 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsUserMenuOpen(false);
                     onSelectTab("settings");
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-foreground hover:bg-white/5 transition-colors text-left cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-foreground hover:bg-foreground/[0.06] transition-colors text-left cursor-pointer"
                 >
                   <Settings className="size-4 text-muted-foreground" />
                   <span>{t.nav.settings}</span>
@@ -150,7 +153,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={handleLanguageToggle}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-foreground hover:bg-white/5 transition-colors text-left cursor-pointer"
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-foreground hover:bg-foreground/[0.06] transition-colors text-left cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5">
                     <Globe className="size-4 text-muted-foreground" />
@@ -160,6 +163,45 @@ export const Header: React.FC<HeaderProps> = ({
                     {lang}
                   </span>
                 </button>
+
+                <div className="h-px bg-border my-1" />
+
+                <div className="px-3 py-2">
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-1.5 font-medium">
+                    <span className="flex items-center gap-1.5">
+                      <Palette className="size-3.5 text-primary" />
+                      <span>{t.settings.themeTitle}</span>
+                    </span>
+                    <span className="font-mono text-[10px] text-muted-foreground truncate max-w-[120px]">
+                      {t.settings.themes[theme]}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-6 gap-1.5">
+                    {THEMES.map((opt) => {
+                      const isActive = theme === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setTheme(opt.id)}
+                          title={t.settings.themes[opt.id]}
+                          aria-label={t.settings.themes[opt.id]}
+                          className={`relative h-6 rounded-lg border flex items-center justify-center transition-transform cursor-pointer hover:scale-105 ${
+                            isActive
+                              ? "border-primary ring-2 ring-primary/35"
+                              : "border-border-strong"
+                          }`}
+                          style={{ backgroundColor: opt.swatches.bg }}
+                        >
+                          <span
+                            className="size-2.5 rounded-full"
+                            style={{ backgroundColor: opt.swatches.primary }}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
                 <div className="h-px bg-border my-1" />
 
@@ -206,9 +248,9 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsUserMenuOpen(false);
                     signOut().catch(console.error);
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-400 hover:bg-rose-500/10 transition-colors text-left cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors text-left cursor-pointer"
                 >
-                  <LogOut className="size-4 text-rose-400" />
+                  <LogOut className="size-4 text-rose-600 dark:text-rose-400" />
                   <span>{t.auth.signOut}</span>
                 </button>
               </div>

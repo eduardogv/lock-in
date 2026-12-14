@@ -1,29 +1,42 @@
-import React, { useId } from "react";
+import React from "react";
 
 export const LockInLogo: React.FC<{ className?: string }> = ({ className = "h-6 w-auto" }) => {
-  const maskId = useId().replace(/[^a-zA-Z0-9]/g, "");
   return (
     <svg
-      viewBox="70 126 372 260"
+      viewBox="96 96 320 320"
       className={`${className} shrink-0`}
       fill="none"
       aria-hidden="true"
     >
-      <defs>
-        <mask id={`weave-${maskId}`} maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
-          <rect width="512" height="512" fill="#fff" />
-          <path d="M100 256A100 100 0 0 1 300 256" fill="none" stroke="#000" strokeWidth="84" />
-        </mask>
-      </defs>
-      <circle cx="200" cy="256" r="100" stroke="#8b87ff" strokeWidth="52" />
-      <circle
-        cx="312"
-        cy="256"
-        r="100"
-        stroke="#f3f3f5"
-        strokeWidth="52"
-        mask={`url(#weave-${maskId})`}
+      <path
+        d="M124 202V150C124 135.6 135.6 124 150 124H202"
+        stroke="var(--logo-ring-secondary)"
+        strokeWidth="44"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
+      <path
+        d="M310 124H362C376.4 124 388 135.6 388 150V202"
+        stroke="var(--logo-ring-secondary)"
+        strokeWidth="44"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M388 310V362C388 376.4 376.4 388 362 388H310"
+        stroke="var(--logo-ring-secondary)"
+        strokeWidth="44"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M202 388H150C135.6 388 124 376.4 124 362V310"
+        stroke="var(--logo-ring-secondary)"
+        strokeWidth="44"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="256" cy="256" r="56" fill="rgb(var(--color-primary))" />
     </svg>
   );
 };

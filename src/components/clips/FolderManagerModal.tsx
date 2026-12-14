@@ -106,7 +106,7 @@ export const FolderManagerModal: React.FC<FolderManagerModalProps> = ({
               <button
                 type="submit"
                 disabled={!newName.trim() || createFolder.isPending}
-                className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-background text-xs font-semibold flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold flex items-center gap-1 disabled:opacity-50 cursor-pointer"
               >
                 <Plus className="size-3.5" />
                 <span>{t.clips.folders.createButton}</span>
@@ -164,7 +164,7 @@ export const FolderManagerModal: React.FC<FolderManagerModalProps> = ({
                             <button
                               type="button"
                               onClick={() => handleSaveRename(folder)}
-                              className="p-1 text-emerald-400 cursor-pointer"
+                              className="p-1 text-emerald-600 dark:text-emerald-400 cursor-pointer"
                             >
                               <Check className="size-3.5" />
                             </button>

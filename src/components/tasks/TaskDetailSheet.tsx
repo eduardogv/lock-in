@@ -37,13 +37,13 @@ interface TaskDetailSheetProps {
 function getPriorityPillClass(priority: Priority): string {
   switch (priority) {
     case "urgent":
-      return "bg-rose-500/15 text-rose-300 border-rose-500/35";
+      return "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35";
     case "high":
-      return "bg-amber-500/15 text-amber-300 border-amber-500/35";
+      return "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35";
     case "medium":
-      return "bg-blue-500/15 text-blue-300 border-blue-500/35";
+      return "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/35";
     case "low":
-      return "bg-zinc-500/15 text-zinc-300 border-zinc-500/35";
+      return "bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/35";
     default:
       return "bg-surface-sunken text-muted-foreground border-border";
   }
@@ -363,7 +363,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
       className={
         variant === "inline"
           ? "w-full liquid-lens-raised rounded-2xl border border-border-strong shadow-xl flex flex-col overflow-hidden max-h-[calc(100dvh-8.5rem)]"
-          : "w-full md:max-w-md max-h-[88dvh] md:h-full md:max-h-none rounded-t-2xl md:rounded-none bg-[#18181f] border-t md:border-t-0 md:border-l border-border-strong shadow-2xl flex flex-col overflow-hidden pb-safe"
+          : "w-full md:max-w-md max-h-[88dvh] md:h-full md:max-h-none rounded-t-2xl md:rounded-none bg-surface border-t md:border-t-0 md:border-l border-border-strong shadow-2xl flex flex-col overflow-hidden pb-safe"
       }
       style={
         variant === "drawer"
@@ -381,7 +381,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
       {variant === "drawer" ? (
         <div ref={dragZoneRef} className="shrink-0 touch-none select-none">
           <div className="pt-3.5 pb-2.5 flex items-center justify-center cursor-grab active:cursor-grabbing md:hidden">
-            <div className="w-14 h-1.5 rounded-full bg-white/30" />
+            <div className="w-14 h-1.5 rounded-full bg-muted-foreground/35" />
           </div>
           {headerBar}
         </div>
@@ -406,7 +406,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
             }}
             className={`mt-0.5 size-[18px] sm:size-4 rounded-full border transition-colors flex items-center justify-center shrink-0 cursor-pointer ${
               isDone
-                ? "bg-emerald-500 border-emerald-500 text-background"
+                ? "bg-emerald-500 border-emerald-500 text-white"
                 : status === "in_progress"
                 ? "border-blue-400 bg-blue-400/10"
                 : "border-muted-foreground/50 hover:border-foreground"
@@ -499,7 +499,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
               {(task.tags || []).map((tag) => (
                 <span
                   key={tag}
-                  className="inline-flex items-center gap-0.5 text-[11px] font-mono text-[#a7a3ff]"
+                  className="inline-flex items-center gap-0.5 text-[11px] font-mono text-primary"
                 >
                   #{tag}
                   <button
@@ -550,14 +550,14 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
         {/* Sleek URL Bar */}
         {safeUrl && (
           <div className="px-2.5 py-2 rounded-xl surface-sunken-well flex items-center justify-between gap-2 text-xs">
-            <span className="font-mono text-[11px] truncate text-[#a7a3ff] select-all">
+            <span className="font-mono text-[11px] truncate text-primary select-all">
               {safeUrl}
             </span>
             <a
               href={safeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-2 py-0.5 rounded-md bg-primary/20 hover:bg-primary/30 text-[#c4c1ff] text-[11px] font-medium shrink-0 inline-flex items-center gap-1"
+              className="px-2 py-0.5 rounded-md bg-primary/20 hover:bg-primary/30 text-primary text-[11px] font-medium shrink-0 inline-flex items-center gap-1"
             >
               <span>{t.common.open}</span>
               <ExternalLink className="size-2.5" />
@@ -657,7 +657,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                           onClick={() => onToggleSubtask(sub)}
                           className={`size-4 rounded-full border transition-colors flex items-center justify-center shrink-0 cursor-pointer ${
                             isSubDone
-                              ? "bg-emerald-500 border-emerald-500 text-background"
+                              ? "bg-emerald-500 border-emerald-500 text-white"
                               : "border-muted-foreground/50 hover:border-foreground"
                           }`}
                           aria-label={isSubDone ? "Mark incomplete" : "Mark complete"}
@@ -729,7 +729,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
           type="button"
           disabled={isDeleting}
           onClick={handleDelete}
-          className="text-rose-400 hover:bg-rose-500/10 px-2 py-1 rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+          className="text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 px-2 py-1 rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors"
         >
           <Trash2 className="size-3.5" />
           <span>{t.common.delete}</span>

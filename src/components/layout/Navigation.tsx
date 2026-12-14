@@ -44,7 +44,7 @@ export const DesktopDock: React.FC<NavProps> = ({ currentTab, onSelectTab }) => 
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
               isActive
                 ? "bg-primary/20 text-foreground border border-primary/40 shadow-sm"
-                : "text-muted-foreground hover:text-foreground hover:bg-white/5 border border-transparent"
+                : "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] border border-transparent"
             }`}
           >
             <Icon className={`size-4 ${isActive ? "text-primary" : ""}`} />

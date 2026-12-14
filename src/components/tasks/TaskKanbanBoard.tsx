@@ -80,7 +80,7 @@ export const TaskKanbanBoard: React.FC<TaskKanbanBoardProps> = ({
             <button
               type="button"
               onClick={() => onOpenCreateModal(col.id)}
-              className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/5 cursor-pointer"
+              className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] cursor-pointer"
               aria-label={t.tasks.addTask}
             >
               <Plus className="size-3.5" />

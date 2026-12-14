@@ -67,7 +67,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       case "medium":
         return "bg-blue-500/10 text-blue-400 border-blue-500/30";
       case "low":
-        return "bg-emerald-500/10 text-emerald-400 border-emerald-500/30";
+        return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30";
       default:
         return null;
     }
@@ -100,7 +100,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           aria-label={isDone ? "Mark pending" : "Mark completed"}
         >
           {isDone ? (
-            <CheckCircle2 className="size-4 text-emerald-400" />
+            <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
           ) : task.status === "in_progress" ? (
             <Clock className="size-4 text-blue-400" />
           ) : (
@@ -126,7 +126,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                   e.stopPropagation();
                   setMenuOpen((prev) => !prev);
                 }}
-                className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/5 cursor-pointer"
+                className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] cursor-pointer"
                 aria-label={t.common.moreActions}
               >
                 <MoreHorizontal className="size-4" />
@@ -134,7 +134,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 
               {menuOpen && (
                 <div
-                  className="absolute right-0 top-full mt-1 w-44 rounded-xl border border-border-strong bg-[#141418] shadow-2xl p-1.5 z-30 space-y-0.5"
+                  className="absolute right-0 top-full mt-1 w-44 rounded-xl border border-border-strong bg-surface-raised shadow-2xl p-1.5 z-30 space-y-0.5"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="px-2 py-1 text-[10px] font-mono uppercase text-muted-foreground">
@@ -148,7 +148,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                         setMenuOpen(false);
                         onMoveStatus(task, s);
                       }}
-                      className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-foreground hover:bg-white/5 text-left cursor-pointer"
+                      className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-foreground hover:bg-foreground/[0.06] text-left cursor-pointer"
                     >
                       <ArrowRight className="size-3 text-primary" />
                       <span>{t.tasks.statuses[s]}</span>

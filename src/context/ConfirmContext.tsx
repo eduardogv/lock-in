@@ -121,7 +121,7 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ child
                   onClick={() => handleClose(true)}
                   className={`py-2.5 sm:py-2 px-4 rounded-xl text-xs font-semibold transition-colors cursor-pointer shadow-sm ${
                     isWarning
-                      ? "bg-amber-500 hover:bg-amber-400 text-background"
+                      ? "bg-amber-500 hover:bg-amber-400 text-zinc-950"
                       : "bg-rose-500 hover:bg-rose-400 text-white"
                   }`}
                 >

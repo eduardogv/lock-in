@@ -17,7 +17,7 @@ export const EVENT_TONES: {
     id: "violet",
     label: "Violet",
     bg: "bg-violet-500/15",
-    text: "text-violet-300",
+    text: "text-violet-700 dark:text-violet-300",
     border: "border-violet-500/30",
     dot: "bg-violet-400",
   },
@@ -25,7 +25,7 @@ export const EVENT_TONES: {
     id: "blue",
     label: "Blue",
     bg: "bg-blue-500/15",
-    text: "text-blue-300",
+    text: "text-blue-700 dark:text-blue-300",
     border: "border-blue-500/30",
     dot: "bg-blue-400",
   },
@@ -33,7 +33,7 @@ export const EVENT_TONES: {
     id: "green",
     label: "Emerald",
     bg: "bg-emerald-500/15",
-    text: "text-emerald-300",
+    text: "text-emerald-700 dark:text-emerald-300",
     border: "border-emerald-500/30",
     dot: "bg-emerald-400",
   },
@@ -41,7 +41,7 @@ export const EVENT_TONES: {
     id: "amber",
     label: "Amber",
     bg: "bg-amber-500/15",
-    text: "text-amber-300",
+    text: "text-amber-700 dark:text-amber-300",
     border: "border-amber-500/30",
     dot: "bg-amber-400",
   },
@@ -49,7 +49,7 @@ export const EVENT_TONES: {
     id: "rose",
     label: "Rose",
     bg: "bg-rose-500/15",
-    text: "text-rose-300",
+    text: "text-rose-700 dark:text-rose-300",
     border: "border-rose-500/30",
     dot: "bg-rose-400",
   },
@@ -57,7 +57,7 @@ export const EVENT_TONES: {
     id: "cyan",
     label: "Cyan",
     bg: "bg-cyan-500/15",
-    text: "text-cyan-300",
+    text: "text-cyan-700 dark:text-cyan-300",
     border: "border-cyan-500/30",
     dot: "bg-cyan-400",
   },
@@ -313,7 +313,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                   onClick={() => setTone(item.id)}
                   className={`size-6 rounded-full ${item.dot} transition-transform cursor-pointer ${
                     tone === item.id
-                      ? "ring-2 ring-primary ring-offset-2 ring-offset-[#141418] scale-110"
+                      ? "ring-2 ring-primary ring-offset-2 ring-offset-surface-raised scale-110"
                       : "opacity-70 hover:opacity-100"
                   }`}
                   title={item.label}
@@ -356,7 +356,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                 type="button"
                 onClick={handleDelete}
                 disabled={isSubmitting}
-                className="text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1 cursor-pointer"
+                className="text-xs text-rose-600 dark:text-rose-400 hover:text-rose-500 dark:hover:text-rose-300 flex items-center gap-1 cursor-pointer"
               >
                 <Trash2 className="size-3.5" />
                 <span>{t.calendar.modal.deleteEvent}</span>
@@ -377,7 +377,7 @@ export const EventModal: React.FC<EventModalProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting || !title.trim()}
-                className="px-4 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-background text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                className="px-4 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold disabled:opacity-50 cursor-pointer"
               >
                 {t.calendar.modal.saveEvent}
               </button>
