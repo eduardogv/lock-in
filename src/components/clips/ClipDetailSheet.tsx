@@ -450,7 +450,7 @@ export const ClipDetailSheet: React.FC<ClipDetailSheetProps> = ({
             {t.clips.modal.shortDescLabel}
           </div>
           <textarea
-            rows={2}
+            rows={4}
             value={shortDescription}
             onChange={(e) => setShortDescription(e.target.value)}
             onBlur={() => {
