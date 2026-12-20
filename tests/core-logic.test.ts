@@ -9,6 +9,8 @@ import {
   buildLinkedTaskMap,
   resolveTaskFolderId,
   getAdjacentItemId,
+  getClipVaultState,
+  toClipKanbanStatus,
 } from "../src/lib/utils";
 import { getMondayWeekDays, getMonthGrid42 } from "../src/lib/calendarUtils";
 import {
@@ -116,6 +118,19 @@ describe("Core utilities", () => {
     expect(getAdjacentItemId(["a", "b", "c"], "c", "next")).toBe("c");
     expect(getAdjacentItemId(["a", "b", "c"], "c", "prev")).toBe("b");
     expect(getAdjacentItemId(["a", "b", "c"], "a", "prev")).toBe("a");
+  });
+
+  it("maps legacy kanban_status values to 3-state Vault model and back", () => {
+    expect(getClipVaultState("inbox")).toBe("inbox");
+    expect(getClipVaultState("reading")).toBe("vault");
+    expect(getClipVaultState("active_projects")).toBe("vault");
+    expect(getClipVaultState("archive")).toBe("archived");
+    expect(getClipVaultState(null)).toBe("vault");
+    expect(getClipVaultState(undefined)).toBe("vault");
+
+    expect(toClipKanbanStatus("inbox")).toBe("inbox");
+    expect(toClipKanbanStatus("vault")).toBe("reading");
+    expect(toClipKanbanStatus("archived")).toBe("archive");
   });
 });
 

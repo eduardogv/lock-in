@@ -3,6 +3,11 @@ import { X, Link as LinkIcon, Image as ImageIcon, Upload, Loader2 } from "lucide
 import type { Clip, ClipKanbanStatus, ClipKind, Folder } from "../../types/database";
 import { useCreateClip, useUpdateClip } from "../../hooks/useClips";
 import { useTranslation } from "../../i18n/LanguageContext";
+import {
+  getClipVaultState,
+  toClipKanbanStatus,
+  type ClipVaultState,
+} from "../../lib/utils";
 
 interface ClipModalProps {
   isOpen: boolean;
@@ -31,7 +36,7 @@ export const ClipModal: React.FC<ClipModalProps> = ({
   const [shortDescription, setShortDescription] = useState("");
   const [notes, setNotes] = useState("");
   const [folderId, setFolderId] = useState<string>("");
-  const [kanbanStatus, setKanbanStatus] = useState<ClipKanbanStatus>("inbox");
+  const [vaultState, setVaultState] = useState<ClipVaultState>("inbox");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -47,7 +52,7 @@ export const ClipModal: React.FC<ClipModalProps> = ({
       setShortDescription(editingClip.short_description || "");
       setNotes(editingClip.notes || "");
       setFolderId(editingClip.folder_id || "");
-      setKanbanStatus(editingClip.kanban_status || "inbox");
+      setVaultState(getClipVaultState(editingClip.kanban_status));
       setImageFile(null);
       setPreviewUrl(null);
     } else {
@@ -57,7 +62,7 @@ export const ClipModal: React.FC<ClipModalProps> = ({
       setShortDescription("");
       setNotes("");
       setFolderId(defaultFolderId || "");
-      setKanbanStatus(defaultStatus);
+      setVaultState(getClipVaultState(defaultStatus));
       setImageFile(null);
       setPreviewUrl(null);
       setTimeout(() => firstInputRef.current?.focus(), 40);
@@ -109,7 +114,7 @@ export const ClipModal: React.FC<ClipModalProps> = ({
           short_description: shortDescription.trim() || null,
           notes: notes.trim() || null,
           folder_id: folderId || null,
-          kanban_status: kanbanStatus,
+          kanban_status: toClipKanbanStatus(vaultState),
         });
       } else {
         if (kind === "url" && !url.trim()) {
@@ -127,7 +132,7 @@ export const ClipModal: React.FC<ClipModalProps> = ({
           short_description: shortDescription.trim() || null,
           notes: notes.trim() || null,
           folder_id: folderId || null,
-          kanban_status: kanbanStatus,
+          kanban_status: toClipKanbanStatus(vaultState),
           imageFile,
         });
       }
@@ -274,17 +279,16 @@ export const ClipModal: React.FC<ClipModalProps> = ({
 
             <div className="space-y-1">
               <label className="text-2xs font-mono text-muted-foreground uppercase">
-                {t.clips.modal.columnLabel}
+                {t.clips.modal.statusLabel}
               </label>
               <select
-                value={kanbanStatus}
-                onChange={(e) => setKanbanStatus(e.target.value as ClipKanbanStatus)}
+                value={vaultState}
+                onChange={(e) => setVaultState(e.target.value as ClipVaultState)}
                 className="w-full px-3 py-2 rounded-xl bg-surface border border-border text-foreground outline-none focus:border-primary"
               >
-                <option value="inbox">{t.clips.columns.inbox}</option>
-                <option value="reading">{t.clips.columns.reading}</option>
-                <option value="active_projects">{t.clips.columns.active_projects}</option>
-                <option value="archive">{t.clips.columns.archive}</option>
+                <option value="inbox">{t.clips.states.inbox}</option>
+                <option value="vault">{t.clips.states.vault}</option>
+                <option value="archived">{t.clips.states.archived}</option>
               </select>
             </div>
           </div>

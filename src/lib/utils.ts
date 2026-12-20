@@ -108,6 +108,22 @@ export function getAdjacentItemId(
   return orderedIds[nextIndex];
 }
 
+export type ClipVaultState = "inbox" | "vault" | "archived";
+
+export function getClipVaultState(
+  status: "inbox" | "reading" | "active_projects" | "archive" | null | undefined
+): ClipVaultState {
+  if (status === "inbox") return "inbox";
+  if (status === "archive") return "archived";
+  return "vault";
+}
+
+export function toClipKanbanStatus(state: ClipVaultState): "inbox" | "reading" | "archive" {
+  if (state === "inbox") return "inbox";
+  if (state === "archived") return "archive";
+  return "reading";
+}
+
 export function buildClipToTaskPayload(clip: {
   id: string;
   title: string;
