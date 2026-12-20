@@ -20,6 +20,7 @@ import {
   useConvertClipToTask,
 } from "../../hooks/useClips";
 import { useTasks } from "../../hooks/useTasks";
+import { useListKeyboardNavigation } from "../../hooks/useListKeyboardNavigation";
 import { buildLinkedTaskMap } from "../../lib/utils";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { useConfirm } from "../../context/ConfirmContext";
@@ -132,19 +133,53 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
     [clips, selectedClipId]
   );
 
-  // On desktop List view (Master-Detail), always keep a visible clip in the right inspector
-  const activeDesktopClip = useMemo(() => {
-    if (selectedClip && filteredClips.some((c) => c.id === selectedClip.id)) {
-      return selectedClip;
-    }
-    return filteredClips[0] || null;
-  }, [selectedClip, filteredClips]);
-
   const nonEmptyColumns = useMemo(
     () => COLUMNS.filter((col) => filteredClips.some((c) => c.kanban_status === col.id)),
     [filteredClips]
   );
   const singleGroup = nonEmptyColumns.length === 1;
+
+  const firstVisualClip = useMemo(() => {
+    for (const col of COLUMNS) {
+      const match = filteredClips.find((c) => c.kanban_status === col.id);
+      if (match) return match;
+    }
+    return filteredClips[0] || null;
+  }, [filteredClips]);
+
+  // On desktop List view (Master-Detail), always keep a visible clip in the right inspector
+  const activeDesktopClip = useMemo(() => {
+    if (selectedClip && filteredClips.some((c) => c.id === selectedClip.id)) {
+      return selectedClip;
+    }
+    return firstVisualClip;
+  }, [selectedClip, filteredClips, firstVisualClip]);
+
+  const orderedVisibleClipIds = useMemo(() => {
+    const ids: string[] = [];
+    for (const col of nonEmptyColumns) {
+      if (collapsed[col.id]) continue;
+      for (const clip of filteredClips) {
+        if (clip.kanban_status === col.id) {
+          ids.push(clip.id);
+        }
+      }
+    }
+    return ids;
+  }, [nonEmptyColumns, collapsed, filteredClips]);
+
+  useListKeyboardNavigation({
+    orderedIds: orderedVisibleClipIds,
+    selectedId: activeDesktopClip?.id ?? null,
+    onSelect: setSelectedClipId,
+    enabled:
+      viewMode === "list" &&
+      !isClipModalOpen &&
+      !isFolderModalOpen &&
+      !isDrawerOpen &&
+      !lightboxSrc,
+    rowAttr: "data-clip-row-id",
+  });
 
   const favoritesCount = useMemo(
     () => clips.filter((c) => c.is_favorite).length,

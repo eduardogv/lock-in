@@ -8,6 +8,7 @@ import {
   buildClipToTaskPayload,
   buildLinkedTaskMap,
   resolveTaskFolderId,
+  getAdjacentItemId,
 } from "../src/lib/utils";
 import { getMondayWeekDays, getMonthGrid42 } from "../src/lib/calendarUtils";
 import {
@@ -102,6 +103,19 @@ describe("Core utilities", () => {
     expect(
       resolveTaskFolderId({ source_clip_id: "clip-2", tags: ["other"] }, clipFolderById, folderIdByLowerName)
     ).toBeNull();
+  });
+
+  it("computes adjacent item IDs for keyboard list navigation with clamping", () => {
+    expect(getAdjacentItemId([], null, "next")).toBeNull();
+    expect(getAdjacentItemId(["a", "b", "c"], null, "next")).toBe("a");
+    expect(getAdjacentItemId(["a", "b", "c"], null, "prev")).toBe("c");
+    expect(getAdjacentItemId(["a", "b", "c"], "missing", "next")).toBe("a");
+    expect(getAdjacentItemId(["a", "b", "c"], "missing", "prev")).toBe("c");
+    expect(getAdjacentItemId(["a", "b", "c"], "a", "next")).toBe("b");
+    expect(getAdjacentItemId(["a", "b", "c"], "b", "next")).toBe("c");
+    expect(getAdjacentItemId(["a", "b", "c"], "c", "next")).toBe("c");
+    expect(getAdjacentItemId(["a", "b", "c"], "c", "prev")).toBe("b");
+    expect(getAdjacentItemId(["a", "b", "c"], "a", "prev")).toBe("a");
   });
 });
 

@@ -88,6 +88,26 @@ export function resolveTaskFolderId(
   return null;
 }
 
+export function getAdjacentItemId(
+  orderedIds: readonly string[],
+  currentId: string | null | undefined,
+  direction: "next" | "prev"
+): string | null {
+  if (orderedIds.length === 0) return null;
+  if (!currentId) {
+    return direction === "next" ? orderedIds[0] : orderedIds[orderedIds.length - 1];
+  }
+  const currentIndex = orderedIds.indexOf(currentId);
+  if (currentIndex === -1) {
+    return direction === "next" ? orderedIds[0] : orderedIds[orderedIds.length - 1];
+  }
+  const nextIndex =
+    direction === "next"
+      ? Math.min(orderedIds.length - 1, currentIndex + 1)
+      : Math.max(0, currentIndex - 1);
+  return orderedIds[nextIndex];
+}
+
 export function buildClipToTaskPayload(clip: {
   id: string;
   title: string;

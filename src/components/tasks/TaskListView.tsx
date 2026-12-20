@@ -1,18 +1,21 @@
-import React, { useState } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import type { Task, TaskStatus } from "../../types/database";
 import { TaskRow } from "./TaskRow";
 import { useTranslation } from "../../i18n/LanguageContext";
+import { useListKeyboardNavigation } from "../../hooks/useListKeyboardNavigation";
 
 interface TaskListViewProps {
   tasks: Task[];
   selectedTaskId?: string | null;
+  onSelectTaskId?: (id: string) => void;
+  keyboardNavEnabled?: boolean;
   onToggleStatus: (task: Task) => void;
   onOpenTask: (task: Task) => void;
   onQuickCreate: (title: string, status: TaskStatus) => void;
 }
 
-const GROUP_ORDER: { status: TaskStatus; dotClass: string }[] = [
+export const TASK_STATUS_GROUP_ORDER: { status: TaskStatus; dotClass: string }[] = [
   { status: "todo", dotClass: "bg-zinc-400" },
   { status: "in_progress", dotClass: "bg-blue-400" },
   { status: "review", dotClass: "bg-amber-400" },
@@ -22,6 +25,8 @@ const GROUP_ORDER: { status: TaskStatus; dotClass: string }[] = [
 export const TaskListView: React.FC<TaskListViewProps> = ({
   tasks,
   selectedTaskId,
+  onSelectTaskId,
+  keyboardNavEnabled = false,
   onToggleStatus,
   onOpenTask,
   onQuickCreate,
@@ -35,10 +40,44 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
   });
   const [inlineInput, setInlineInput] = useState("");
 
-  const nonEmptyGroups = GROUP_ORDER.filter((g) =>
-    tasks.some((item) => item.status === g.status)
+  const nonEmptyGroups = useMemo(
+    () => TASK_STATUS_GROUP_ORDER.filter((g) => tasks.some((item) => item.status === g.status)),
+    [tasks]
   );
   const singleGroup = nonEmptyGroups.length === 1;
+
+  const orderedVisibleTaskIds = useMemo(() => {
+    const ids: string[] = [];
+    for (const group of nonEmptyGroups) {
+      if (collapsed[group.status]) continue;
+      for (const item of tasks) {
+        if (item.status === group.status) {
+          ids.push(item.id);
+        }
+      }
+    }
+    return ids;
+  }, [nonEmptyGroups, collapsed, tasks]);
+
+  const handleKeyboardSelect = useCallback(
+    (id: string) => {
+      if (onSelectTaskId) {
+        onSelectTaskId(id);
+        return;
+      }
+      const found = tasks.find((item) => item.id === id);
+      if (found) onOpenTask(found);
+    },
+    [onSelectTaskId, tasks, onOpenTask]
+  );
+
+  useListKeyboardNavigation({
+    orderedIds: orderedVisibleTaskIds,
+    selectedId: selectedTaskId ?? null,
+    onSelect: handleKeyboardSelect,
+    enabled: keyboardNavEnabled,
+    rowAttr: "data-task-row-id",
+  });
 
   return (
     <div className="space-y-3">

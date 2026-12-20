@@ -40,13 +40,14 @@ export const TaskRow: React.FC<TaskRowProps> = ({
     <div
       role="button"
       tabIndex={0}
+      data-task-row-id={task.id}
       onClick={() => onOpen(task)}
       onKeyDown={(e) => {
         if (e.key === "Enter" && e.target === e.currentTarget) {
           onOpen(task);
         }
       }}
-      className={`flex items-center gap-2.5 px-2.5 lg:px-3 py-2.5 lg:py-2 rounded-lg cursor-pointer transition-colors ${
+      className={`flex items-center gap-2.5 px-2.5 lg:px-3 py-2.5 lg:py-2 rounded-lg cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 ${
         isSelected
           ? "lg:bg-primary/[0.14] dark:lg:bg-primary/[0.18] lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] active:bg-primary/15"
           : "hover:bg-surface-raised/60 active:bg-primary/15"

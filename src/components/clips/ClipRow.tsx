@@ -34,6 +34,7 @@ export const ClipRow: React.FC<ClipRowProps> = ({
     <div
       role="button"
       tabIndex={0}
+      data-clip-row-id={clip.id}
       onClick={() => onOpen(clip)}
       onKeyDown={(e) => {
         if (e.key === "Enter" && e.target === e.currentTarget) {

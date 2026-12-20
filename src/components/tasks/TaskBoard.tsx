@@ -6,7 +6,7 @@ import { useFolders } from "../../hooks/useFolders";
 import { useClips } from "../../hooks/useClips";
 import { resolveTaskFolderId } from "../../lib/utils";
 import { useTranslation } from "../../i18n/LanguageContext";
-import { TaskListView } from "./TaskListView";
+import { TaskListView, TASK_STATUS_GROUP_ORDER } from "./TaskListView";
 import { TaskKanbanBoard } from "./TaskKanbanBoard";
 import { TaskDetailSheet } from "./TaskDetailSheet";
 import { CreateTaskModal } from "./CreateTaskModal";
@@ -124,14 +124,22 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
     [tasks, selectedTaskId]
   );
 
+  const firstVisualTask = useMemo(() => {
+    for (const group of TASK_STATUS_GROUP_ORDER) {
+      const match = filteredTasks.find((item) => item.status === group.status);
+      if (match) return match;
+    }
+    return filteredTasks[0] || null;
+  }, [filteredTasks]);
+
   // On desktop List view (Master-Detail), always keep a visible task in the right inspector
   const activeDesktopTask = useMemo(() => {
     if (selectedTask) {
       if (selectedTask.parent_id) return selectedTask;
       if (filteredTasks.some((item) => item.id === selectedTask.id)) return selectedTask;
     }
-    return filteredTasks[0] || null;
-  }, [selectedTask, filteredTasks]);
+    return firstVisualTask;
+  }, [selectedTask, filteredTasks, firstVisualTask]);
 
   const activeDesktopFolder = activeDesktopTask
     ? folderByTaskId.get(activeDesktopTask.parent_id || activeDesktopTask.id)
@@ -332,7 +340,11 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
           <div className="lg:col-span-7 min-w-0">
             <TaskListView
               tasks={filteredTasks}
-              selectedTaskId={activeDesktopTask?.id ?? null}
+              selectedTaskId={activeDesktopTask?.parent_id ?? activeDesktopTask?.id ?? null}
+              onSelectTaskId={(id) => setSelectedTaskId(id)}
+              keyboardNavEnabled={
+                viewMode === "list" && !isCreateModalOpen && !isDrawerOpen && !lightboxSrc
+              }
               onToggleStatus={handleToggleStatus}
               onOpenTask={handleOpenTask}
               onQuickCreate={handleQuickCreate}
