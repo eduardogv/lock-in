@@ -8,8 +8,13 @@ import {
   CheckSquare,
   Plus,
 } from "lucide-react";
-import type { Clip, ClipKanbanStatus, Folder, Task } from "../../types/database";
-import { sanitizeExternalUrl } from "../../lib/utils";
+import type { Clip, Folder, Task } from "../../types/database";
+import {
+  sanitizeExternalUrl,
+  getClipVaultState,
+  toClipKanbanStatus,
+  type ClipVaultState,
+} from "../../lib/utils";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { StorageImage } from "../common/StorageImage";
 
@@ -28,14 +33,12 @@ interface ClipDetailSheetProps {
   onOpenImage: (src: string) => void;
 }
 
-function getColumnDotColor(status: ClipKanbanStatus): string {
-  switch (status) {
-    case "reading":
-      return "#06b6d4";
-    case "active_projects":
-      return "#f59e0b";
-    case "archive":
+function getVaultStateDotColor(state: ClipVaultState): string {
+  switch (state) {
+    case "vault":
       return "#10b981";
+    case "archived":
+      return "#71717a";
     default:
       return "#8b87ff";
   }
@@ -66,7 +69,7 @@ export const ClipDetailSheet: React.FC<ClipDetailSheetProps> = ({
   const [title, setTitle] = useState("");
   const [shortDescription, setShortDescription] = useState("");
   const [notes, setNotes] = useState("");
-  const [kanbanStatus, setKanbanStatus] = useState<ClipKanbanStatus>("inbox");
+  const [vaultState, setVaultState] = useState<ClipVaultState>("inbox");
   const [folderId, setFolderId] = useState<string>("");
   const [isDeleting, setIsDeleting] = useState(false);
   const [dragOffset, setDragOffset] = useState(0);
@@ -77,7 +80,7 @@ export const ClipDetailSheet: React.FC<ClipDetailSheetProps> = ({
       setTitle(clip.title || "");
       setShortDescription(clip.short_description || "");
       setNotes(clip.notes || "");
-      setKanbanStatus(clip.kanban_status || "inbox");
+      setVaultState(getClipVaultState(clip.kanban_status));
       setFolderId(clip.folder_id || "");
     }
   }, [clip]);
@@ -231,22 +234,21 @@ export const ClipDetailSheet: React.FC<ClipDetailSheetProps> = ({
       <div className="flex items-center gap-1.5 min-w-0">
         <span
           className="size-2 rounded-full shrink-0"
-          style={{ backgroundColor: getColumnDotColor(kanbanStatus) }}
+          style={{ backgroundColor: getVaultStateDotColor(vaultState) }}
         />
         <select
-          value={kanbanStatus}
+          value={vaultState}
           onChange={(e) => {
-            const next = e.target.value as ClipKanbanStatus;
-            setKanbanStatus(next);
-            onUpdateClip(clip.id, { kanban_status: next });
+            const next = e.target.value as ClipVaultState;
+            setVaultState(next);
+            onUpdateClip(clip.id, { kanban_status: toClipKanbanStatus(next) });
           }}
-          aria-label={t.clips.modal.columnLabel}
+          aria-label={t.clips.modal.statusLabel}
           className="text-xs font-mono text-muted-foreground hover:text-foreground bg-transparent outline-none cursor-pointer"
         >
-          <option value="inbox">{t.clips.columns.inbox}</option>
-          <option value="reading">{t.clips.columns.reading}</option>
-          <option value="active_projects">{t.clips.columns.active_projects}</option>
-          <option value="archive">{t.clips.columns.archive}</option>
+          <option value="inbox">{t.clips.states.inbox}</option>
+          <option value="vault">{t.clips.states.vault}</option>
+          <option value="archived">{t.clips.states.archived}</option>
         </select>
       </div>
 
@@ -448,7 +450,7 @@ export const ClipDetailSheet: React.FC<ClipDetailSheetProps> = ({
             {t.clips.modal.shortDescLabel}
           </div>
           <textarea
-            rows={2}
+            rows={4}
             value={shortDescription}
             onChange={(e) => setShortDescription(e.target.value)}
             onBlur={() => {

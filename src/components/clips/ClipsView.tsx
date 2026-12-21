@@ -2,7 +2,6 @@ import React, { useState, useMemo, useEffect } from "react";
 import {
   Plus,
   Search,
-  Kanban,
   LayoutGrid,
   List,
   Loader2,
@@ -10,8 +9,11 @@ import {
   Star,
   ChevronDown,
   ChevronRight,
+  Inbox,
+  Folder as FolderIcon,
+  Archive,
 } from "lucide-react";
-import type { Clip, ClipKanbanStatus, Task } from "../../types/database";
+import type { Clip, Task } from "../../types/database";
 import { useFolders } from "../../hooks/useFolders";
 import {
   useClips,
@@ -21,11 +23,17 @@ import {
 } from "../../hooks/useClips";
 import { useTasks } from "../../hooks/useTasks";
 import { useListKeyboardNavigation } from "../../hooks/useListKeyboardNavigation";
-import { buildLinkedTaskMap } from "../../lib/utils";
+import {
+  buildLinkedTaskMap,
+  getClipVaultState,
+  toClipKanbanStatus,
+  type ClipVaultState,
+} from "../../lib/utils";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { useConfirm } from "../../context/ConfirmContext";
 import { ClipCard } from "./ClipCard";
 import { ClipRow } from "./ClipRow";
+import { ClipInboxCard } from "./ClipInboxCard";
 import { ClipDetailSheet } from "./ClipDetailSheet";
 import { ClipModal } from "./ClipModal";
 import { FolderManagerModal } from "./FolderManagerModal";
@@ -36,12 +44,15 @@ interface ClipsViewProps {
   onOpenTask: (task: Task) => void;
 }
 
-const COLUMNS: { id: ClipKanbanStatus; color: string }[] = [
-  { id: "inbox", color: "#8b87ff" },
-  { id: "reading", color: "#06b6d4" },
-  { id: "active_projects", color: "#f59e0b" },
-  { id: "archive", color: "#10b981" },
-];
+type ClipsMode = "inbox" | "vault";
+type VaultViewMode = "list" | "grid";
+
+interface FolderGroup {
+  key: string;
+  label: string;
+  color: string;
+  clips: Clip[];
+}
 
 export const ClipsView: React.FC<ClipsViewProps> = ({
   externalCreateTrigger,
@@ -58,27 +69,31 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
 
   const linkedTaskByClipId = useMemo(() => buildLinkedTaskMap(tasks), [tasks]);
 
-  const [viewMode, setViewMode] = useState<"kanban" | "grid" | "list">(() => {
+  const [activeMode, setActiveMode] = useState<ClipsMode>(() => {
+    try {
+      const saved = localStorage.getItem("lockin_clips_mode");
+      if (saved === "inbox" || saved === "vault") return saved;
+    } catch {
+      // Ignore storage errors
+    }
+    return "inbox";
+  });
+
+  const [vaultViewMode, setVaultViewMode] = useState<VaultViewMode>(() => {
     try {
       const saved = localStorage.getItem("lockin_clips_view");
-      if (saved === "kanban" || saved === "grid" || saved === "list") return saved;
+      if (saved === "grid" || saved === "list") return saved;
     } catch {
       // Ignore storage errors
     }
     return "list";
   });
 
-  const [mobileColumn, setMobileColumn] = useState<ClipKanbanStatus>("inbox");
   const [selectedFolderFilter, setSelectedFolderFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState<Record<ClipKanbanStatus, boolean>>({
-    inbox: false,
-    reading: false,
-    active_projects: false,
-    archive: false,
-  });
+  const [collapsedFolders, setCollapsedFolders] = useState<Record<string, boolean>>({});
 
   const [isClipModalOpen, setIsClipModalOpen] = useState(false);
   const [editingClip, setEditingClip] = useState<Clip | null>(null);
@@ -92,8 +107,18 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
     }
   }, [externalCreateTrigger]);
 
-  const handleViewChange = (mode: "kanban" | "grid" | "list") => {
-    setViewMode(mode);
+  const handleModeChange = (mode: ClipsMode) => {
+    setActiveMode(mode);
+    setIsDrawerOpen(false);
+    try {
+      localStorage.setItem("lockin_clips_mode", mode);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const handleVaultViewChange = (mode: VaultViewMode) => {
+    setVaultViewMode(mode);
     setIsDrawerOpen(false);
     try {
       localStorage.setItem("lockin_clips_view", mode);
@@ -106,74 +131,163 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
     return new Map(folders.map((f) => [f.id, f]));
   }, [folders]);
 
-  const filteredClips = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return clips.filter((clip) => {
-      if (selectedFolderFilter === "favorites") {
-        if (!clip.is_favorite) return false;
-      } else if (selectedFolderFilter === "unfiled") {
-        if (clip.folder_id) return false;
-      } else if (selectedFolderFilter !== "all") {
-        if (clip.folder_id !== selectedFolderFilter) return false;
-      }
+  const matchesSearch = (clip: Clip, normalizedQuery: string) => {
+    if (!normalizedQuery) return true;
+    const haystack = `${clip.title} ${clip.short_description || ""} ${clip.notes || ""} ${
+      clip.host || ""
+    } ${clip.url || ""}`.toLowerCase();
+    return haystack.includes(normalizedQuery);
+  };
 
-      if (q) {
-        const haystack = `${clip.title} ${clip.short_description || ""} ${clip.notes || ""} ${
-          clip.host || ""
-        } ${clip.url || ""}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
+  const normalizedQuery = searchQuery.trim().toLowerCase();
 
-      return true;
-    });
-  }, [clips, selectedFolderFilter, searchQuery]);
+  const inboxTotalCount = useMemo(
+    () => clips.filter((c) => getClipVaultState(c.kanban_status) === "inbox").length,
+    [clips]
+  );
+
+  const inboxClips = useMemo(
+    () =>
+      clips.filter(
+        (c) =>
+          getClipVaultState(c.kanban_status) === "inbox" &&
+          matchesSearch(c, normalizedQuery)
+      ),
+    [clips, normalizedQuery]
+  );
+
+  const activeVaultClips = useMemo(
+    () => clips.filter((c) => getClipVaultState(c.kanban_status) !== "archived"),
+    [clips]
+  );
+
+  const archivedClips = useMemo(
+    () => clips.filter((c) => getClipVaultState(c.kanban_status) === "archived"),
+    [clips]
+  );
+
+  const favoritesCount = useMemo(
+    () => activeVaultClips.filter((c) => c.is_favorite).length,
+    [activeVaultClips]
+  );
+
+  const unfiledCount = useMemo(
+    () => activeVaultClips.filter((c) => !c.folder_id).length,
+    [activeVaultClips]
+  );
+
+  const vaultFilteredClips = useMemo(() => {
+    const base =
+      selectedFolderFilter === "archived"
+        ? archivedClips
+        : activeVaultClips.filter((clip) => {
+            if (selectedFolderFilter === "favorites") return clip.is_favorite;
+            if (selectedFolderFilter === "unfiled") return !clip.folder_id;
+            if (selectedFolderFilter !== "all") return clip.folder_id === selectedFolderFilter;
+            return true;
+          });
+
+    return base.filter((clip) => matchesSearch(clip, normalizedQuery));
+  }, [activeVaultClips, archivedClips, selectedFolderFilter, normalizedQuery]);
+
+  // In Vault -> List with "All" selected, group cleanly by Folder (+ Unfiled)
+  const vaultFolderGroups = useMemo<FolderGroup[]>(() => {
+    if (selectedFolderFilter !== "all") return [];
+
+    const groups: FolderGroup[] = [];
+    const byFolder = new Map<string, Clip[]>();
+    const unfiled: Clip[] = [];
+
+    for (const clip of vaultFilteredClips) {
+      if (clip.folder_id && folderMap.has(clip.folder_id)) {
+        const list = byFolder.get(clip.folder_id) || [];
+        list.push(clip);
+        byFolder.set(clip.folder_id, list);
+      } else {
+        unfiled.push(clip);
+      }
+    }
+
+    for (const folder of folders) {
+      const folderClips = byFolder.get(folder.id);
+      if (folderClips && folderClips.length > 0) {
+        groups.push({
+          key: folder.id,
+          label: folder.name,
+          color: folder.color,
+          clips: folderClips,
+        });
+      }
+    }
+
+    if (unfiled.length > 0) {
+      groups.push({
+        key: "unfiled",
+        label: t.clips.unfiled,
+        color: "#71717a",
+        clips: unfiled,
+      });
+    }
+
+    return groups;
+  }, [selectedFolderFilter, vaultFilteredClips, folders, folderMap, t.clips.unfiled]);
+
+  const singleFolderGroup = vaultFolderGroups.length === 1;
+
+  const currentModeVisibleClips = useMemo(() => {
+    if (activeMode === "inbox") return inboxClips;
+    if (vaultViewMode === "list" && selectedFolderFilter === "all") {
+      return vaultFolderGroups.flatMap((g) => g.clips);
+    }
+    return vaultFilteredClips;
+  }, [activeMode, inboxClips, vaultViewMode, selectedFolderFilter, vaultFolderGroups, vaultFilteredClips]);
 
   const selectedClip = useMemo(
     () => (selectedClipId ? clips.find((c) => c.id === selectedClipId) || null : null),
     [clips, selectedClipId]
   );
 
-  const nonEmptyColumns = useMemo(
-    () => COLUMNS.filter((col) => filteredClips.some((c) => c.kanban_status === col.id)),
-    [filteredClips]
-  );
-  const singleGroup = nonEmptyColumns.length === 1;
-
-  const firstVisualClip = useMemo(() => {
-    for (const col of COLUMNS) {
-      const match = filteredClips.find((c) => c.kanban_status === col.id);
-      if (match) return match;
-    }
-    return filteredClips[0] || null;
-  }, [filteredClips]);
-
-  // On desktop List view (Master-Detail), always keep a visible clip in the right inspector
+  // On desktop Master-Detail (Inbox or Vault List), keep a visible clip active in the right inspector
   const activeDesktopClip = useMemo(() => {
-    if (selectedClip && filteredClips.some((c) => c.id === selectedClip.id)) {
+    if (selectedClip && currentModeVisibleClips.some((c) => c.id === selectedClip.id)) {
       return selectedClip;
     }
-    return firstVisualClip;
-  }, [selectedClip, filteredClips, firstVisualClip]);
+    return currentModeVisibleClips[0] || null;
+  }, [selectedClip, currentModeVisibleClips]);
 
   const orderedVisibleClipIds = useMemo(() => {
+    if (activeMode === "inbox") {
+      return inboxClips.map((c) => c.id);
+    }
+    if (vaultViewMode !== "list") return [];
+    if (selectedFolderFilter !== "all") {
+      return vaultFilteredClips.map((c) => c.id);
+    }
     const ids: string[] = [];
-    for (const col of nonEmptyColumns) {
-      if (collapsed[col.id]) continue;
-      for (const clip of filteredClips) {
-        if (clip.kanban_status === col.id) {
-          ids.push(clip.id);
-        }
+    for (const group of vaultFolderGroups) {
+      if (collapsedFolders[group.key] && !singleFolderGroup) continue;
+      for (const clip of group.clips) {
+        ids.push(clip.id);
       }
     }
     return ids;
-  }, [nonEmptyColumns, collapsed, filteredClips]);
+  }, [
+    activeMode,
+    inboxClips,
+    vaultViewMode,
+    selectedFolderFilter,
+    vaultFilteredClips,
+    vaultFolderGroups,
+    collapsedFolders,
+    singleFolderGroup,
+  ]);
 
   useListKeyboardNavigation({
     orderedIds: orderedVisibleClipIds,
     selectedId: activeDesktopClip?.id ?? null,
     onSelect: setSelectedClipId,
     enabled:
-      viewMode === "list" &&
+      (activeMode === "inbox" || (activeMode === "vault" && vaultViewMode === "list")) &&
       !isClipModalOpen &&
       !isFolderModalOpen &&
       !isDrawerOpen &&
@@ -181,18 +295,14 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
     rowAttr: "data-clip-row-id",
   });
 
-  const favoritesCount = useMemo(
-    () => clips.filter((c) => c.is_favorite).length,
-    [clips]
-  );
-  const unfiledCount = useMemo(
-    () => clips.filter((c) => !c.folder_id).length,
-    [clips]
-  );
-
   const handleOpenClip = (clip: Clip) => {
     setSelectedClipId(clip.id);
-    if (viewMode !== "list" || (typeof window !== "undefined" && window.innerWidth < 1024)) {
+    const isDesktopMasterDetail =
+      typeof window !== "undefined" &&
+      window.innerWidth >= 1024 &&
+      (activeMode === "inbox" || vaultViewMode === "list");
+
+    if (!isDesktopMasterDetail) {
       setIsDrawerOpen(true);
     }
   };
@@ -205,7 +315,8 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
     updateClip.mutate({ id: clip.id, is_favorite: !clip.is_favorite });
   };
 
-  const handleMoveColumn = (clip: Clip, nextStatus: ClipKanbanStatus) => {
+  const handleSetVaultState = (clip: Clip, nextState: ClipVaultState) => {
+    const nextStatus = toClipKanbanStatus(nextState);
     if (clip.kanban_status === nextStatus) return;
     updateClip.mutate({ id: clip.id, kanban_status: nextStatus });
   };
@@ -214,8 +325,29 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
     updateClip.mutate({ id: clip.id, folder_id: nextFolderId });
   };
 
+  const handleTriageFileToFolder = (clip: Clip, folderId: string) => {
+    updateClip.mutate({
+      id: clip.id,
+      folder_id: folderId,
+      kanban_status: toClipKanbanStatus("vault"),
+    });
+  };
+
+  const handleTriageKeepInVault = (clip: Clip) => {
+    updateClip.mutate({
+      id: clip.id,
+      kanban_status: toClipKanbanStatus("vault"),
+    });
+  };
+
   const handleConvertToTask = async (clip: Clip) => {
     await convertToTask.mutateAsync(clip);
+    if (getClipVaultState(clip.kanban_status) === "inbox") {
+      updateClip.mutate({
+        id: clip.id,
+        kanban_status: toClipKanbanStatus("vault"),
+      });
+    }
   };
 
   const handleDelete = async (clip: Clip) => {
@@ -234,19 +366,6 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
     }
   };
 
-  const handleDragStart = (e: React.DragEvent, id: string) => {
-    e.dataTransfer.setData("text/plain", id);
-  };
-
-  const handleDrop = (e: React.DragEvent, status: ClipKanbanStatus) => {
-    e.preventDefault();
-    const id = e.dataTransfer.getData("text/plain");
-    const clip = clips.find((c) => c.id === id);
-    if (clip && clip.kanban_status !== status) {
-      handleMoveColumn(clip, status);
-    }
-  };
-
   const searchInputBar = (
     <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl liquid-lens focus-within:border-primary/50 transition-colors">
       <Search className="size-3.5 text-primary shrink-0" />
@@ -260,66 +379,142 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
     </div>
   );
 
-  const renderColumn = (col: { id: ClipKanbanStatus; color: string }, isMobile = false) => {
-    const colClips = filteredClips.filter((c) => c.kanban_status === col.id);
-    return (
-      <div
-        key={col.id}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => handleDrop(e, col.id)}
-        className={`liquid-lens rounded-2xl overflow-hidden flex flex-col ${
-          isMobile ? "min-h-[320px]" : "min-h-[420px] max-h-[72vh]"
-        }`}
-      >
-        <div className="px-3.5 py-2.5 bg-surface-sunken/60 border-b border-border/80 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="size-2 rounded-full" style={{ backgroundColor: col.color }} />
-            <h3 className="text-xs font-semibold text-foreground">{t.clips.columns[col.id]}</h3>
-          </div>
-          <span className="text-[11px] font-mono bg-surface px-1.5 py-0.5 rounded text-muted-foreground border border-border">
-            {colClips.length}
-          </span>
-        </div>
+  const isSpecificFolderSelected =
+    selectedFolderFilter !== "all" &&
+    selectedFolderFilter !== "favorites" &&
+    selectedFolderFilter !== "unfiled" &&
+    selectedFolderFilter !== "archived";
 
-        <div className="p-2.5 space-y-2.5 overflow-y-auto flex-1">
-          {colClips.length === 0 ? (
-            <div className="text-center py-8 text-xs text-muted-foreground/60 border border-dashed border-border rounded-xl">
-              {t.clips.emptyColumn}
-            </div>
-          ) : (
-            colClips.map((clip) => (
-              <ClipCard
-                key={clip.id}
-                clip={clip}
-                folder={clip.folder_id ? folderMap.get(clip.folder_id) : undefined}
-                allFolders={folders}
-                linkedTask={linkedTaskByClipId.get(clip.id)}
-                onToggleFavorite={handleToggleFavorite}
-                onMoveColumn={handleMoveColumn}
-                onMoveFolder={handleMoveFolder}
-                onConvertToTask={handleConvertToTask}
-                onOpenLinkedTask={onOpenTask}
-                onInspect={handleOpenClip}
-                onEdit={(c) => {
-                  setEditingClip(c);
-                  setIsClipModalOpen(true);
-                }}
-                onDelete={handleDelete}
-                onOpenImage={(src) => setLightboxSrc(src)}
-                onDragStart={isMobile ? undefined : handleDragStart}
-              />
-            ))
-          )}
+  const desktopInspectorColumn = (
+    <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-[68px]">
+      {activeDesktopClip ? (
+        <ClipDetailSheet
+          clip={activeDesktopClip}
+          folders={folders}
+          linkedTask={linkedTaskByClipId.get(activeDesktopClip.id)}
+          isOpen={true}
+          variant="inline"
+          onClose={() => setSelectedClipId(null)}
+          onUpdateClip={handleUpdateClip}
+          onToggleFavorite={handleToggleFavorite}
+          onConvertToTask={handleConvertToTask}
+          onOpenLinkedTask={onOpenTask}
+          onDelete={handleDelete}
+          onOpenImage={(src) => setLightboxSrc(src)}
+        />
+      ) : (
+        <div className="liquid-lens rounded-2xl p-10 text-center text-xs text-muted-foreground">
+          {t.clips.emptyState}
         </div>
-      </div>
-    );
-  };
+      )}
+    </div>
+  );
 
   return (
     <div className="space-y-3">
-      {/* Compact Top Bar: Folder Filter Pills + View Toggle + Folders + New Clip */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 flex-1 py-0.5 text-xs">
+      {/* Row 1: Primary Mode Switcher (Inbox | Vault) + View & Utility Actions */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="inline-flex items-center p-0.5 rounded-xl bg-surface-sunken border border-border text-xs">
+          <button
+            type="button"
+            onClick={() => handleModeChange("inbox")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+              activeMode === "inbox"
+                ? "bg-surface-raised text-foreground font-semibold shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Inbox className="size-3.5 text-primary" />
+            <span>{t.clips.modes.inbox}</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono leading-none ${
+                activeMode === "inbox"
+                  ? "bg-primary/15 text-primary"
+                  : "bg-surface text-muted-foreground"
+              }`}
+            >
+              {inboxTotalCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleModeChange("vault")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+              activeMode === "vault"
+                ? "bg-surface-raised text-foreground font-semibold shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <FolderIcon className="size-3.5 text-primary" />
+            <span>{t.clips.modes.vault}</span>
+            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono leading-none bg-surface text-muted-foreground">
+              {activeVaultClips.length}
+            </span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {activeMode === "vault" && (
+            <div className="flex items-center p-0.5 rounded-lg bg-surface border border-border text-[11px]">
+              <button
+                type="button"
+                onClick={() => handleVaultViewChange("list")}
+                className={`flex items-center gap-1 px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                  vaultViewMode === "list"
+                    ? "bg-surface-raised text-foreground font-medium"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+                aria-label={t.clips.viewList}
+              >
+                <List className="size-3.5" />
+                <span className="hidden sm:inline">{t.clips.viewList}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleVaultViewChange("grid")}
+                className={`flex items-center gap-1 px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                  vaultViewMode === "grid"
+                    ? "bg-surface-raised text-foreground font-medium"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+                aria-label={t.clips.viewGrid}
+              >
+                <LayoutGrid className="size-3.5" />
+                <span className="hidden sm:inline">{t.clips.viewGrid}</span>
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setIsFolderModalOpen(true)}
+            className="h-7 px-2 rounded-lg bg-surface hover:bg-surface-raised border border-border text-muted-foreground hover:text-foreground text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
+            title={t.clips.manageFolders}
+            aria-label={t.clips.manageFolders}
+          >
+            <Settings2 className="size-3.5 text-primary" />
+            <span className="hidden md:inline">{t.clips.manageFolders}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setEditingClip(null);
+              setIsClipModalOpen(true);
+            }}
+            className="h-7 px-2 sm:px-2.5 rounded-lg bg-primary/15 hover:bg-primary/25 border border-primary/35 text-primary text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
+            aria-label={t.clips.newClip}
+          >
+            <Plus className="size-3.5" />
+            <span className="hidden sm:inline">{t.clips.newClip}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Row 2 (Vault mode only): Folder Filter Pills */}
+      {activeMode === "vault" && (
+        <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 text-xs">
           <button
             type="button"
             onClick={() => setSelectedFolderFilter("all")}
@@ -329,7 +524,7 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
                 : "bg-surface/80 border-border text-muted-foreground hover:text-foreground"
             }`}
           >
-            {t.clips.allClips} ({clips.length})
+            {t.clips.allClips} ({activeVaultClips.length})
           </button>
 
           {favoritesCount > 0 && (
@@ -342,14 +537,14 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
                   : "bg-surface/80 border-border text-muted-foreground hover:text-foreground"
               }`}
             >
-              <Star className="size-3 text-amber-400 fill-current" />
+              <Star className="size-3 text-amber-500 dark:text-amber-400 fill-current" />
               <span>{t.clips.favorites}</span>
               <span className="text-[10px] opacity-70">({favoritesCount})</span>
             </button>
           )}
 
           {folders.map((folder) => {
-            const count = clips.filter((c) => c.folder_id === folder.id).length;
+            const count = activeVaultClips.filter((c) => c.folder_id === folder.id).length;
             const isSelected = selectedFolderFilter === folder.id;
             return (
               <button
@@ -389,76 +584,24 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
               {t.clips.unfiled} ({unfiledCount})
             </button>
           )}
+
+          {archivedClips.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelectedFolderFilter("archived")}
+              className={`px-2.5 py-1 rounded-full border shrink-0 inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                selectedFolderFilter === "archived"
+                  ? "bg-surface-raised border-border-strong text-foreground font-medium"
+                  : "bg-surface/80 border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Archive className="size-3 shrink-0" />
+              <span>{t.clips.archived}</span>
+              <span className="text-[10px] opacity-70">({archivedClips.length})</span>
+            </button>
+          )}
         </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div className="flex items-center p-0.5 rounded-lg bg-surface border border-border text-[11px]">
-            <button
-              type="button"
-              onClick={() => handleViewChange("list")}
-              className={`flex items-center gap-1 px-2 py-1 rounded-md transition-colors cursor-pointer ${
-                viewMode === "list"
-                  ? "bg-surface-raised text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-              aria-label={t.clips.viewList}
-            >
-              <List className="size-3.5" />
-              <span className="hidden sm:inline">{t.clips.viewList}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleViewChange("grid")}
-              className={`flex items-center gap-1 px-2 py-1 rounded-md transition-colors cursor-pointer ${
-                viewMode === "grid"
-                  ? "bg-surface-raised text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-              aria-label={t.clips.viewGrid}
-            >
-              <LayoutGrid className="size-3.5" />
-              <span className="hidden sm:inline">{t.clips.viewGrid}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleViewChange("kanban")}
-              className={`flex items-center gap-1 px-2 py-1 rounded-md transition-colors cursor-pointer ${
-                viewMode === "kanban"
-                  ? "bg-surface-raised text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-              aria-label={t.clips.viewKanban}
-            >
-              <Kanban className="size-3.5" />
-              <span className="hidden sm:inline">{t.clips.viewKanban}</span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIsFolderModalOpen(true)}
-            className="h-7 px-2 rounded-lg bg-surface hover:bg-surface-raised border border-border text-muted-foreground hover:text-foreground text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
-            title={t.clips.manageFolders}
-            aria-label={t.clips.manageFolders}
-          >
-            <Settings2 className="size-3.5 text-primary" />
-            <span className="hidden md:inline">{t.clips.manageFolders}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setEditingClip(null);
-              setIsClipModalOpen(true);
-            }}
-            className="h-7 px-2 sm:px-2.5 rounded-lg bg-primary/15 hover:bg-primary/25 border border-primary/35 text-primary text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
-            aria-label={t.clips.newClip}
-          >
-            <Plus className="size-3.5" />
-            <span className="hidden sm:inline">{t.clips.newClip}</span>
-          </button>
-        </div>
-      </div>
+      )}
 
       {/* Main Content */}
       {isLoading ? (
@@ -466,30 +609,95 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
           <Loader2 className="size-4 animate-spin text-primary" />
           <span>{t.common.loading}</span>
         </div>
-      ) : viewMode === "list" ? (
+      ) : activeMode === "inbox" ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          {/* Left: Search + Compact Grouped Clips List */}
+          {/* Left: Triage Inbox Queue */}
           <div className="lg:col-span-7 min-w-0 space-y-3">
             {searchInputBar}
 
-            {filteredClips.length === 0 ? (
+            {inboxClips.length === 0 ? (
+              <div className="liquid-lens rounded-2xl p-10 text-center space-y-2.5">
+                <div className="size-10 rounded-2xl bg-primary/10 border border-primary/25 text-primary mx-auto flex items-center justify-center">
+                  <Inbox className="size-5" />
+                </div>
+                <h3 className="text-sm font-semibold text-foreground">
+                  {normalizedQuery ? t.clips.emptyState : t.clips.triage.inboxClearTitle}
+                </h3>
+                {!normalizedQuery && (
+                  <>
+                    <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                      {t.clips.triage.inboxClearDesc}
+                    </p>
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleModeChange("vault")}
+                        className="px-3.5 py-1.5 rounded-xl bg-primary/15 hover:bg-primary/25 border border-primary/35 text-primary text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <FolderIcon className="size-3.5" />
+                        <span>{t.clips.triage.openVault}</span>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : (
+              <>
+                <p className="text-[11px] text-muted-foreground px-1">
+                  {t.clips.triage.hint}
+                </p>
+                <div className="space-y-2.5">
+                  {inboxClips.map((clip) => (
+                    <ClipInboxCard
+                      key={clip.id}
+                      clip={clip}
+                      folder={clip.folder_id ? folderMap.get(clip.folder_id) : undefined}
+                      allFolders={folders}
+                      linkedTask={linkedTaskByClipId.get(clip.id)}
+                      isSelected={activeDesktopClip?.id === clip.id}
+                      onSelect={handleOpenClip}
+                      onToggleFavorite={handleToggleFavorite}
+                      onFileToFolder={handleTriageFileToFolder}
+                      onKeepInVault={handleTriageKeepInVault}
+                      onSendToTask={handleConvertToTask}
+                      onOpenLinkedTask={onOpenTask}
+                      onArchive={(c) => handleSetVaultState(c, "archived")}
+                      onOpenImage={(src) => setLightboxSrc(src)}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+
+          {desktopInspectorColumn}
+        </div>
+      ) : vaultViewMode === "list" ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* Left: Vault Master List (Grouped by Folder on "All", Flat on specific filters) */}
+          <div className="lg:col-span-7 min-w-0 space-y-3">
+            {searchInputBar}
+
+            {vaultFilteredClips.length === 0 ? (
               <div className="py-12 text-center text-xs text-muted-foreground liquid-lens rounded-2xl">
                 {t.clips.emptyState}
               </div>
-            ) : (
-              nonEmptyColumns.map((col) => {
-                const groupClips = filteredClips.filter((c) => c.kanban_status === col.id);
-                const isCollapsed = collapsed[col.id];
+            ) : selectedFolderFilter === "all" ? (
+              vaultFolderGroups.map((group) => {
+                const isCollapsed = Boolean(collapsedFolders[group.key]);
 
                 return (
-                  <div key={col.id} className="liquid-lens rounded-2xl overflow-hidden">
+                  <div key={group.key} className="liquid-lens rounded-2xl overflow-hidden">
                     <button
                       type="button"
                       onClick={() =>
-                        setCollapsed((prev) => ({ ...prev, [col.id]: !prev[col.id] }))
+                        setCollapsedFolders((prev) => ({
+                          ...prev,
+                          [group.key]: !prev[group.key],
+                        }))
                       }
                       className={`${
-                        singleGroup ? "hidden lg:flex" : "flex"
+                        singleFolderGroup ? "hidden lg:flex" : "flex"
                       } w-full items-center justify-between px-3.5 py-2 bg-surface-sunken/60 hover:bg-surface-sunken/80 border-b border-border/80 transition-colors cursor-pointer text-xs font-semibold`}
                     >
                       <div className="flex items-center gap-2">
@@ -500,22 +708,22 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
                         )}
                         <span
                           className="size-2 rounded-full"
-                          style={{ backgroundColor: col.color }}
+                          style={{ backgroundColor: group.color }}
                         />
-                        <span className="text-foreground">{t.clips.columns[col.id]}</span>
+                        <span className="text-foreground">{group.label}</span>
                       </div>
                       <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-surface border border-border text-muted-foreground">
-                        {groupClips.length}
+                        {group.clips.length}
                       </span>
                     </button>
 
-                    {(!isCollapsed || singleGroup) && (
+                    {(!isCollapsed || singleFolderGroup) && (
                       <div
                         className={`p-1.5 divide-y divide-border/50 ${
-                          isCollapsed && singleGroup ? "lg:hidden" : ""
+                          isCollapsed && singleFolderGroup ? "lg:hidden" : ""
                         }`}
                       >
-                        {groupClips.map((clip) => (
+                        {group.clips.map((clip) => (
                           <ClipRow
                             key={clip.id}
                             clip={clip}
@@ -532,80 +740,39 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
                   </div>
                 );
               })
-            )}
-          </div>
-
-          {/* Right: Always-open Master-Detail Inspector on Desktop (lg+) */}
-          <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-[68px]">
-            {activeDesktopClip ? (
-              <ClipDetailSheet
-                clip={activeDesktopClip}
-                folders={folders}
-                linkedTask={linkedTaskByClipId.get(activeDesktopClip.id)}
-                isOpen={true}
-                variant="inline"
-                onClose={() => setSelectedClipId(null)}
-                onUpdateClip={handleUpdateClip}
-                onToggleFavorite={handleToggleFavorite}
-                onConvertToTask={handleConvertToTask}
-                onOpenLinkedTask={onOpenTask}
-                onDelete={handleDelete}
-                onOpenImage={(src) => setLightboxSrc(src)}
-              />
             ) : (
-              <div className="liquid-lens rounded-2xl p-10 text-center text-xs text-muted-foreground">
-                {t.clips.emptyState}
+              <div className="liquid-lens rounded-2xl overflow-hidden">
+                <div className="p-1.5 divide-y divide-border/50">
+                  {vaultFilteredClips.map((clip) => (
+                    <ClipRow
+                      key={clip.id}
+                      clip={clip}
+                      folder={clip.folder_id ? folderMap.get(clip.folder_id) : undefined}
+                      linkedTask={linkedTaskByClipId.get(clip.id)}
+                      isSelected={activeDesktopClip?.id === clip.id}
+                      onToggleFavorite={handleToggleFavorite}
+                      onOpen={handleOpenClip}
+                      onOpenLinkedTask={onOpenTask}
+                    />
+                  ))}
+                </div>
               </div>
             )}
           </div>
-        </div>
-      ) : viewMode === "kanban" ? (
-        <div className="space-y-3">
-          {searchInputBar}
 
-          {/* Mobile Column Tabs */}
-          <div className="md:hidden flex items-center gap-1.5 overflow-x-auto pb-1">
-            {COLUMNS.map((col) => {
-              const count = filteredClips.filter((c) => c.kanban_status === col.id).length;
-              const isActive = mobileColumn === col.id;
-              return (
-                <button
-                  key={col.id}
-                  type="button"
-                  onClick={() => setMobileColumn(col.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium shrink-0 cursor-pointer ${
-                    isActive
-                      ? "bg-primary/20 border-primary/50 text-foreground"
-                      : "bg-surface border-border text-muted-foreground"
-                  }`}
-                >
-                  <span className="size-2 rounded-full" style={{ backgroundColor: col.color }} />
-                  <span>{t.clips.columns[col.id]}</span>
-                  <span className="font-mono text-[10px] opacity-75">({count})</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="md:hidden">
-            {renderColumn(COLUMNS.find((c) => c.id === mobileColumn) || COLUMNS[0], true)}
-          </div>
-
-          <div className="hidden md:grid md:grid-cols-4 gap-4 items-start">
-            {COLUMNS.map((col) => renderColumn(col, false))}
-          </div>
+          {desktopInspectorColumn}
         </div>
       ) : (
         <div className="space-y-3">
           {searchInputBar}
 
-          {filteredClips.length === 0 ? (
+          {vaultFilteredClips.length === 0 ? (
             <div className="py-16 text-center text-xs text-muted-foreground liquid-lens rounded-2xl">
               {t.clips.emptyState}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {filteredClips.map((clip) => (
+              {vaultFilteredClips.map((clip) => (
                 <ClipCard
                   key={clip.id}
                   clip={clip}
@@ -613,7 +780,7 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
                   allFolders={folders}
                   linkedTask={linkedTaskByClipId.get(clip.id)}
                   onToggleFavorite={handleToggleFavorite}
-                  onMoveColumn={handleMoveColumn}
+                  onSetVaultState={handleSetVaultState}
                   onMoveFolder={handleMoveFolder}
                   onConvertToTask={handleConvertToTask}
                   onOpenLinkedTask={onOpenTask}
@@ -631,7 +798,7 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
         </div>
       )}
 
-      {/* Mobile Bottom-Sheet / Slide-Over Drawer Inspector */}
+      {/* Mobile Bottom-Sheet / Gallery Slide-Over Drawer Inspector */}
       <ClipDetailSheet
         clip={selectedClip}
         folders={folders}
@@ -651,12 +818,11 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
         isOpen={isClipModalOpen}
         editingClip={editingClip}
         folders={folders}
-        defaultFolderId={
-          selectedFolderFilter !== "all" &&
-          selectedFolderFilter !== "favorites" &&
-          selectedFolderFilter !== "unfiled"
-            ? selectedFolderFilter
-            : null
+        defaultFolderId={isSpecificFolderSelected ? selectedFolderFilter : null}
+        defaultStatus={
+          activeMode === "vault" && isSpecificFolderSelected
+            ? toClipKanbanStatus("vault")
+            : toClipKanbanStatus("inbox")
         }
         onClose={() => {
           setIsClipModalOpen(false);

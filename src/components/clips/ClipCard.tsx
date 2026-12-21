@@ -6,13 +6,18 @@ import {
   Trash2,
   Folder as FolderIcon,
   MoreHorizontal,
-  ArrowRight,
+  Archive,
+  Inbox,
   Pencil,
   Check,
   Image as ImageIcon,
 } from "lucide-react";
-import type { Clip, ClipKanbanStatus, Folder, Task } from "../../types/database";
-import { sanitizeExternalUrl } from "../../lib/utils";
+import type { Clip, Folder, Task } from "../../types/database";
+import {
+  sanitizeExternalUrl,
+  getClipVaultState,
+  type ClipVaultState,
+} from "../../lib/utils";
 import { StorageImage } from "../common/StorageImage";
 import { useTranslation } from "../../i18n/LanguageContext";
 
@@ -22,7 +27,7 @@ interface ClipCardProps {
   allFolders: Folder[];
   linkedTask?: Task;
   onToggleFavorite: (clip: Clip) => void;
-  onMoveColumn: (clip: Clip, status: ClipKanbanStatus) => void;
+  onSetVaultState: (clip: Clip, state: ClipVaultState) => void;
   onMoveFolder: (clip: Clip, folderId: string | null) => void;
   onConvertToTask: (clip: Clip) => void;
   onOpenLinkedTask: (task: Task) => void;
@@ -30,10 +35,7 @@ interface ClipCardProps {
   onInspect?: (clip: Clip) => void;
   onDelete: (clip: Clip) => void;
   onOpenImage: (src: string) => void;
-  onDragStart?: (e: React.DragEvent, id: string) => void;
 }
-
-const COLUMNS: ClipKanbanStatus[] = ["inbox", "reading", "active_projects", "archive"];
 
 export const ClipCard: React.FC<ClipCardProps> = ({
   clip,
@@ -41,7 +43,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
   allFolders,
   linkedTask,
   onToggleFavorite,
-  onMoveColumn,
+  onSetVaultState,
   onMoveFolder,
   onConvertToTask,
   onOpenLinkedTask,
@@ -49,7 +51,6 @@ export const ClipCard: React.FC<ClipCardProps> = ({
   onInspect,
   onDelete,
   onOpenImage,
-  onDragStart,
 }) => {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -69,11 +70,10 @@ export const ClipCard: React.FC<ClipCardProps> = ({
   const folderColor = folder?.color || "#8b87ff";
   const hasPreviewImage = Boolean(clip.storage_path || clip.og_image_url);
   const safeUrl = sanitizeExternalUrl(clip.url);
+  const vaultState = getClipVaultState(clip.kanban_status);
 
   return (
     <div
-      draggable={Boolean(onDragStart)}
-      onDragStart={(e) => onDragStart?.(e, clip.id)}
       onClick={() => onInspect?.(clip)}
       className={`relative bg-surface-raised/65 hover:bg-surface-raised rounded-xl p-3 space-y-2.5 border border-border hover:border-border-strong transition-all shadow-[var(--shadow-lens)] ${
         onInspect ? "cursor-pointer" : ""
@@ -113,22 +113,51 @@ export const ClipCard: React.FC<ClipCardProps> = ({
             {menuOpen && (
               <div className="absolute right-0 top-full mt-1 w-48 rounded-xl border border-border-strong bg-surface-raised shadow-2xl p-1.5 z-40 space-y-0.5 max-h-80 overflow-y-auto">
                 <div className="px-2 py-1 text-[10px] font-mono uppercase text-muted-foreground">
-                  {t.clips.actions.moveTo}
+                  {t.clips.modal.statusLabel}
                 </div>
-                {COLUMNS.filter((c) => c !== clip.kanban_status).map((col) => (
+                {vaultState !== "vault" && (
                   <button
-                    key={col}
                     type="button"
                     onClick={() => {
                       setMenuOpen(false);
-                      onMoveColumn(clip, col);
+                      onSetVaultState(clip, "vault");
                     }}
                     className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-foreground hover:bg-foreground/[0.06] text-left cursor-pointer"
                   >
-                    <ArrowRight className="size-3 text-primary" />
-                    <span>{t.clips.columns[col]}</span>
+                    <FolderIcon className="size-3 text-emerald-600 dark:text-emerald-400" />
+                    <span>
+                      {vaultState === "archived"
+                        ? t.clips.actions.restoreToVault
+                        : t.clips.actions.saveToVault}
+                    </span>
                   </button>
-                ))}
+                )}
+                {vaultState !== "inbox" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onSetVaultState(clip, "inbox");
+                    }}
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-foreground hover:bg-foreground/[0.06] text-left cursor-pointer"
+                  >
+                    <Inbox className="size-3 text-primary" />
+                    <span>{t.clips.actions.moveToInbox}</span>
+                  </button>
+                )}
+                {vaultState !== "archived" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onSetVaultState(clip, "archived");
+                    }}
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-foreground hover:bg-foreground/[0.06] text-left cursor-pointer"
+                  >
+                    <Archive className="size-3 text-muted-foreground" />
+                    <span>{t.clips.actions.archive}</span>
+                  </button>
+                )}
 
                 {allFolders.length > 0 && (
                   <>
