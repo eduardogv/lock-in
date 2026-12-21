@@ -11,7 +11,7 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { useRealtimeSync } from "./hooks/useRealtimeSync";
 import { useTasks } from "./hooks/useTasks";
 import { useClips } from "./hooks/useClips";
-import type { TabId, Task } from "./types/database";
+import type { Clip, TabId, Task } from "./types/database";
 import { MissingEnvView } from "./components/auth/MissingEnvView";
 import { LoginView } from "./components/auth/LoginView";
 import { Header } from "./components/layout/Header";
@@ -31,6 +31,10 @@ const AuthenticatedShell: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<TabId>("dashboard");
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [selectedTaskFromNav, setSelectedTaskFromNav] = useState<Task | null>(null);
+  const [clipsNavTarget, setClipsNavTarget] = useState<{
+    clip?: Clip;
+    mode?: "inbox" | "vault";
+  } | null>(null);
   const [newTaskTrigger, setNewTaskTrigger] = useState(0);
   const [newClipTrigger, setNewClipTrigger] = useState(0);
   const [newEventTrigger, setNewEventTrigger] = useState(0);
@@ -130,6 +134,8 @@ const AuthenticatedShell: React.FC = () => {
         {currentTab === "clips" && (
           <ClipsView
             externalCreateTrigger={newClipTrigger}
+            externalNavTarget={clipsNavTarget}
+            onClearExternalNavTarget={() => setClipsNavTarget(null)}
             onOpenTask={(tsk) => {
               setSelectedTaskFromNav(tsk);
               setCurrentTab("tasks");
@@ -141,6 +147,14 @@ const AuthenticatedShell: React.FC = () => {
             externalSelectedTask={selectedTaskFromNav}
             onClearExternalSelectedTask={() => setSelectedTaskFromNav(null)}
             externalCreateTrigger={newTaskTrigger}
+            onOpenClip={(clip) => {
+              setClipsNavTarget({ clip });
+              setCurrentTab("clips");
+            }}
+            onOpenClipsInbox={() => {
+              setClipsNavTarget({ mode: "inbox" });
+              setCurrentTab("clips");
+            }}
           />
         )}
         {currentTab === "calendar" && <CalendarView externalCreateTrigger={newEventTrigger} />}

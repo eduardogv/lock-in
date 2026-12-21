@@ -1,10 +1,10 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { Plus, List, Kanban, Loader2 } from "lucide-react";
-import type { Folder, Task, TaskStatus } from "../../types/database";
+import { Plus, List, Kanban, Loader2, Inbox } from "lucide-react";
+import type { Clip, Folder, Task, TaskStatus } from "../../types/database";
 import { useTasks, useCreateTask, useUpdateTask, useDeleteTask } from "../../hooks/useTasks";
 import { useFolders } from "../../hooks/useFolders";
-import { useClips } from "../../hooks/useClips";
-import { resolveTaskFolderId } from "../../lib/utils";
+import { useClips, useUpdateClip } from "../../hooks/useClips";
+import { resolveTaskFolderId, getClipVaultState } from "../../lib/utils";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { TaskListView, TASK_STATUS_GROUP_ORDER } from "./TaskListView";
 import { TaskKanbanBoard } from "./TaskKanbanBoard";
@@ -16,17 +16,22 @@ interface TaskBoardProps {
   externalSelectedTask?: Task | null;
   onClearExternalSelectedTask?: () => void;
   externalCreateTrigger?: number;
+  onOpenClip?: (clip: Clip) => void;
+  onOpenClipsInbox?: () => void;
 }
 
 export const TaskBoard: React.FC<TaskBoardProps> = ({
   externalSelectedTask,
   onClearExternalSelectedTask,
   externalCreateTrigger,
+  onOpenClip,
+  onOpenClipsInbox,
 }) => {
   const { t } = useTranslation();
   const { data: tasks = [], isLoading } = useTasks();
   const { data: folders = [] } = useFolders();
   const { data: clips = [] } = useClips();
+  const updateClip = useUpdateClip();
   const createTask = useCreateTask();
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
@@ -50,14 +55,6 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
   const [selectedFolderFilter, setSelectedFolderFilter] = useState<string>("all");
 
   useEffect(() => {
-    if (externalSelectedTask) {
-      setSelectedTaskId(externalSelectedTask.id);
-      setIsDrawerOpen(true);
-      onClearExternalSelectedTask?.();
-    }
-  }, [externalSelectedTask, onClearExternalSelectedTask]);
-
-  useEffect(() => {
     if (externalCreateTrigger && externalCreateTrigger > 0) {
       setCreateModalStatus("todo");
       setIsCreateModalOpen(true);
@@ -65,6 +62,13 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
   }, [externalCreateTrigger]);
 
   const folderById = useMemo(() => new Map(folders.map((f) => [f.id, f])), [folders]);
+
+  const clipById = useMemo(() => new Map(clips.map((c) => [c.id, c])), [clips]);
+
+  const inboxClipsCount = useMemo(
+    () => clips.filter((c) => getClipVaultState(c.kanban_status) === "inbox").length,
+    [clips]
+  );
 
   const folderByTaskId = useMemo(() => {
     const clipFolderById = new Map<string, string | null>(
@@ -84,6 +88,33 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
     }
     return map;
   }, [tasks, clips, folders, folderById]);
+
+  useEffect(() => {
+    if (!externalSelectedTask) return;
+    setSelectedTaskId(externalSelectedTask.id);
+    const rootId = externalSelectedTask.parent_id || externalSelectedTask.id;
+    const taskFolderId = folderByTaskId.get(rootId)?.id;
+    if (selectedFolderFilter !== "all") {
+      const matchesFilter =
+        selectedFolderFilter === "unfiled"
+          ? !taskFolderId
+          : taskFolderId === selectedFolderFilter;
+      if (!matchesFilter) {
+        setSelectedFolderFilter("all");
+      }
+    }
+    const shouldOpenDrawer =
+      viewMode === "kanban" ||
+      (typeof window !== "undefined" && window.innerWidth < 1024);
+    setIsDrawerOpen(shouldOpenDrawer);
+    onClearExternalSelectedTask?.();
+  }, [
+    externalSelectedTask,
+    folderByTaskId,
+    selectedFolderFilter,
+    viewMode,
+    onClearExternalSelectedTask,
+  ]);
 
   const rootTasks = useMemo(() => tasks.filter((item) => !item.parent_id), [tasks]);
 
@@ -148,6 +179,18 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
   const drawerFolder = selectedTask
     ? folderByTaskId.get(selectedTask.parent_id || selectedTask.id)
     : undefined;
+
+  const activeDesktopSourceClip = activeDesktopTask?.source_clip_id
+    ? clipById.get(activeDesktopTask.source_clip_id) || null
+    : null;
+
+  const drawerSourceClip = selectedTask?.source_clip_id
+    ? clipById.get(selectedTask.source_clip_id) || null
+    : null;
+
+  const handleUpdateClipFolder = (clipId: string, folderId: string | null) => {
+    updateClip.mutate({ id: clipId, folder_id: folderId });
+  };
 
   const allExistingTags = useMemo(() => {
     const set = new Set<string>();
@@ -284,6 +327,22 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
         )}
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {inboxClipsCount > 0 && onOpenClipsInbox && (
+            <button
+              type="button"
+              onClick={onOpenClipsInbox}
+              className="h-7 px-2 rounded-lg bg-surface hover:bg-surface-raised border border-border text-muted-foreground hover:text-foreground text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              title={t.tasks.openClipsInbox}
+              aria-label={t.tasks.openClipsInbox}
+            >
+              <Inbox className="size-3.5 text-primary shrink-0" />
+              <span className="hidden md:inline">{t.tasks.clipsInbox}</span>
+              <span className="px-1 py-0.5 rounded text-[10px] font-mono leading-none bg-primary/15 text-primary">
+                {inboxClipsCount}
+              </span>
+            </button>
+          )}
+
           <div className="flex items-center p-0.5 rounded-lg bg-surface border border-border text-[11px]">
             <button
               type="button"
@@ -362,6 +421,10 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
                 variant="inline"
                 folderName={activeDesktopFolder?.name || null}
                 folderColor={activeDesktopFolder?.color || null}
+                sourceClip={activeDesktopSourceClip}
+                folders={folders}
+                onOpenClip={onOpenClip}
+                onUpdateClipFolder={handleUpdateClipFolder}
                 onClose={() => setSelectedTaskId(null)}
                 onOpenTask={(tsk) => setSelectedTaskId(tsk.id)}
                 onUpdateTask={handleUpdateTask}
@@ -402,6 +465,10 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
         variant="drawer"
         folderName={drawerFolder?.name || null}
         folderColor={drawerFolder?.color || null}
+        sourceClip={drawerSourceClip}
+        folders={folders}
+        onOpenClip={onOpenClip}
+        onUpdateClipFolder={handleUpdateClipFolder}
         onClose={() => setIsDrawerOpen(false)}
         onOpenTask={(tsk) => setSelectedTaskId(tsk.id)}
         onUpdateTask={handleUpdateTask}

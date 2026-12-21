@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import type { Task, TaskStatus } from "../../types/database";
 import { TaskRow } from "./TaskRow";
@@ -36,9 +36,18 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
     todo: false,
     in_progress: false,
     review: false,
-    done: false,
+    done: true,
   });
   const [inlineInput, setInlineInput] = useState("");
+
+  useEffect(() => {
+    if (!selectedTaskId) return;
+    const match = tasks.find((item) => item.id === selectedTaskId);
+    if (!match) return;
+    setCollapsed((prev) =>
+      prev[match.status] ? { ...prev, [match.status]: false } : prev
+    );
+  }, [selectedTaskId, tasks]);
 
   const nonEmptyGroups = useMemo(
     () => TASK_STATUS_GROUP_ORDER.filter((g) => tasks.some((item) => item.status === g.status)),

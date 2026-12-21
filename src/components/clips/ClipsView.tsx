@@ -12,6 +12,8 @@ import {
   Inbox,
   Folder as FolderIcon,
   Archive,
+  Check,
+  X,
 } from "lucide-react";
 import type { Clip, Task } from "../../types/database";
 import { useFolders } from "../../hooks/useFolders";
@@ -41,6 +43,8 @@ import { ImageLightbox } from "../common/ImageLightbox";
 
 interface ClipsViewProps {
   externalCreateTrigger?: number;
+  externalNavTarget?: { clip?: Clip; mode?: "inbox" | "vault" } | null;
+  onClearExternalNavTarget?: () => void;
   onOpenTask: (task: Task) => void;
 }
 
@@ -56,6 +60,8 @@ interface FolderGroup {
 
 export const ClipsView: React.FC<ClipsViewProps> = ({
   externalCreateTrigger,
+  externalNavTarget,
+  onClearExternalNavTarget,
   onOpenTask,
 }) => {
   const { t } = useTranslation();
@@ -99,6 +105,7 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
   const [editingClip, setEditingClip] = useState<Clip | null>(null);
   const [isFolderModalOpen, setIsFolderModalOpen] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const [createdTaskToast, setCreatedTaskToast] = useState<Task | null>(null);
 
   useEffect(() => {
     if (externalCreateTrigger && externalCreateTrigger > 0) {
@@ -106,6 +113,12 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
       setIsClipModalOpen(true);
     }
   }, [externalCreateTrigger]);
+
+  useEffect(() => {
+    if (!createdTaskToast) return;
+    const timer = window.setTimeout(() => setCreatedTaskToast(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [createdTaskToast]);
 
   const handleModeChange = (mode: ClipsMode) => {
     setActiveMode(mode);
@@ -116,6 +129,41 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
       // Ignore storage errors
     }
   };
+
+  useEffect(() => {
+    if (!externalNavTarget) return;
+    setSearchQuery("");
+
+    if (externalNavTarget.clip) {
+      const targetClip = externalNavTarget.clip;
+      const state = getClipVaultState(targetClip.kanban_status);
+      const nextMode: ClipsMode = state === "inbox" ? "inbox" : "vault";
+      setActiveMode(nextMode);
+      try {
+        localStorage.setItem("lockin_clips_mode", nextMode);
+      } catch {
+        // Ignore storage errors
+      }
+      if (nextMode === "vault") {
+        setSelectedFolderFilter(state === "archived" ? "archived" : "all");
+      }
+      setSelectedClipId(targetClip.id);
+      const shouldOpenDrawer =
+        typeof window !== "undefined" &&
+        (window.innerWidth < 1024 || (nextMode === "vault" && vaultViewMode === "grid"));
+      setIsDrawerOpen(shouldOpenDrawer);
+    } else if (externalNavTarget.mode) {
+      setActiveMode(externalNavTarget.mode);
+      setIsDrawerOpen(false);
+      try {
+        localStorage.setItem("lockin_clips_mode", externalNavTarget.mode);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    onClearExternalNavTarget?.();
+  }, [externalNavTarget, vaultViewMode, onClearExternalNavTarget]);
 
   const handleVaultViewChange = (mode: VaultViewMode) => {
     setVaultViewMode(mode);
@@ -341,7 +389,8 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
   };
 
   const handleConvertToTask = async (clip: Clip) => {
-    await convertToTask.mutateAsync(clip);
+    const created = await convertToTask.mutateAsync(clip);
+    setCreatedTaskToast(created);
     if (getClipVaultState(clip.kanban_status) === "inbox") {
       updateClip.mutate({
         id: clip.id,
@@ -837,6 +886,40 @@ export const ClipsView: React.FC<ClipsViewProps> = ({
       />
 
       <ImageLightbox src={lightboxSrc} onClose={() => setLightboxSrc(null)} />
+
+      {createdTaskToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-2rem)] liquid-lens-raised border border-border-strong rounded-xl px-3 py-2 shadow-xl flex items-center gap-2.5 text-xs"
+        >
+          <span className="size-5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <Check className="size-3" />
+          </span>
+          <span className="text-foreground font-medium truncate max-w-[200px] sm:max-w-xs">
+            {t.clips.actions.converted}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const target = createdTaskToast;
+              setCreatedTaskToast(null);
+              onOpenTask(target);
+            }}
+            className="px-2 py-1 rounded-lg bg-primary/15 hover:bg-primary/25 border border-primary/35 text-primary font-medium shrink-0 cursor-pointer transition-colors"
+          >
+            {t.common.open}
+          </button>
+          <button
+            type="button"
+            onClick={() => setCreatedTaskToast(null)}
+            className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-sunken shrink-0 cursor-pointer transition-colors"
+            aria-label={t.common.close}
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 };

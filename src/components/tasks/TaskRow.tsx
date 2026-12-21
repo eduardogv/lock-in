@@ -1,5 +1,5 @@
 import React from "react";
-import { Check } from "lucide-react";
+import { Check, Bookmark } from "lucide-react";
 import type { Task, Priority } from "../../types/database";
 import { detectFirstUrl, extractHost, sanitizeExternalUrl } from "../../lib/utils";
 
@@ -80,15 +80,23 @@ export const TaskRow: React.FC<TaskRowProps> = ({
       />
 
       <div className="min-w-0 flex-1">
-        <p
-          className={`text-[13px] lg:text-xs font-medium truncate leading-snug ${
-            isDone
-              ? "line-through text-muted-foreground"
-              : "text-foreground"
-          }`}
-        >
-          {task.title}
-        </p>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <p
+            className={`text-[13px] lg:text-xs font-medium truncate leading-snug ${
+              isDone
+                ? "line-through text-muted-foreground"
+                : "text-foreground"
+            }`}
+          >
+            {task.title}
+          </p>
+          {task.source_clip_id && (
+            <Bookmark
+              className="size-3 text-primary/70 shrink-0"
+              aria-hidden="true"
+            />
+          )}
+        </div>
 
         {(urlHost || task.due_date) && (
           <div className="flex lg:hidden items-center gap-2 mt-0.5 text-[11px] font-mono text-muted-foreground">

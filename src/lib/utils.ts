@@ -57,6 +57,11 @@ export function toLocalDateIso(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+export function addDaysLocalIso(baseDate: Date, days: number): string {
+  const next = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + days);
+  return toLocalDateIso(next);
+}
+
 export function buildLinkedTaskMap<
   T extends { source_clip_id: string | null; status: string; parent_id?: string | null }
 >(tasks: T[]): Map<string, T> {

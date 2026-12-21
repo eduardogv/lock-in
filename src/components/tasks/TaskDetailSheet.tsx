@@ -6,11 +6,18 @@ import {
   Plus,
   Check,
   ArrowUpLeft,
+  ArrowUpRight,
+  Bookmark,
   ExternalLink,
 } from "lucide-react";
-import type { Task, Priority, TaskStatus } from "../../types/database";
+import type { Clip, Folder, Task, Priority, TaskStatus } from "../../types/database";
 import { uploadMediaFile, removeMediaFile } from "../../lib/storage";
-import { detectFirstUrl, sanitizeExternalUrl } from "../../lib/utils";
+import {
+  detectFirstUrl,
+  sanitizeExternalUrl,
+  toLocalDateIso,
+  addDaysLocalIso,
+} from "../../lib/utils";
 import { useAuth } from "../../context/AuthContext";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { useConfirm } from "../../context/ConfirmContext";
@@ -25,6 +32,10 @@ interface TaskDetailSheetProps {
   variant?: "drawer" | "inline";
   folderName?: string | null;
   folderColor?: string | null;
+  sourceClip?: Clip | null;
+  folders?: Folder[];
+  onOpenClip?: (clip: Clip) => void;
+  onUpdateClipFolder?: (clipId: string, folderId: string | null) => void;
   onClose: () => void;
   onUpdateTask: (id: string, updates: Partial<Task>) => Promise<void>;
   onDeleteTask: (task: Task) => Promise<void>;
@@ -70,6 +81,10 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
   variant = "drawer",
   folderName,
   folderColor,
+  sourceClip,
+  folders,
+  onOpenClip,
+  onUpdateClipFolder,
   onClose,
   onUpdateTask,
   onDeleteTask,
@@ -242,6 +257,12 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
   const safeUrl = sanitizeExternalUrl(detectedUrl);
   const hasImage = Boolean(task.image_storage_path || task.image_url);
   const isDone = status === "done";
+  const todayIso = toLocalDateIso(new Date());
+  const tomorrowIso = addDaysLocalIso(new Date(), 1);
+  const sourceClipFolderColor =
+    sourceClip?.folder_id && folders
+      ? folders.find((f) => f.id === sourceClip.folder_id)?.color || "#71717a"
+      : folderColor || "#71717a";
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -488,6 +509,39 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                   </button>
                 )
               )}
+
+              <div className="flex items-center gap-1 w-full pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = dueDate === todayIso ? "" : todayIso;
+                    setDueDate(next);
+                    onUpdateTask(task.id, { due_date: next || null });
+                  }}
+                  className={`px-1.5 py-0.5 rounded-md border text-[10px] font-medium transition-colors cursor-pointer ${
+                    dueDate === todayIso
+                      ? "bg-primary/15 border-primary/40 text-primary"
+                      : "bg-surface/70 border-border text-muted-foreground hover:text-foreground hover:border-border-strong"
+                  }`}
+                >
+                  {t.tasks.sheet.today}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = dueDate === tomorrowIso ? "" : tomorrowIso;
+                    setDueDate(next);
+                    onUpdateTask(task.id, { due_date: next || null });
+                  }}
+                  className={`px-1.5 py-0.5 rounded-md border text-[10px] font-medium transition-colors cursor-pointer ${
+                    dueDate === tomorrowIso
+                      ? "bg-primary/15 border-primary/40 text-primary"
+                      : "bg-surface/70 border-border text-muted-foreground hover:text-foreground hover:border-border-strong"
+                  }`}
+                >
+                  {t.tasks.sheet.tomorrow}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -547,6 +601,40 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
           </div>
         </div>
 
+        {/* Bidirectional Link back to Source Clip */}
+        {sourceClip && onOpenClip && (
+          <div className="px-2.5 py-2 rounded-xl surface-sunken-well flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Bookmark className="size-3.5 text-primary shrink-0" />
+              <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground shrink-0">
+                {t.tasks.sheet.fromClip}:
+              </span>
+              <span className="text-xs text-foreground truncate">{sourceClip.title}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (variant === "drawer") {
+                  handleRequestClose();
+                } else {
+                  const trimmedTitle = title.trim();
+                  if (trimmedTitle && trimmedTitle !== task.title) {
+                    onUpdateTask(task.id, { title: trimmedTitle });
+                  }
+                  if (description !== (task.description || "")) {
+                    onUpdateTask(task.id, { description: description || null });
+                  }
+                }
+                onOpenClip(sourceClip);
+              }}
+              className="px-2 py-0.5 rounded-md bg-primary/15 hover:bg-primary/25 border border-primary/35 text-primary text-[11px] font-medium shrink-0 inline-flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <span>{t.tasks.sheet.openClip}</span>
+              <ArrowUpRight className="size-2.5" />
+            </button>
+          </div>
+        )}
+
         {/* Sleek URL Bar */}
         {safeUrl && (
           <div className="px-2.5 py-2 rounded-xl surface-sunken-well flex items-center justify-between gap-2 text-xs">
@@ -568,7 +656,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
         {/* Sunken Description Box */}
         <div className="rounded-xl surface-sunken-well focus-within:border-primary/45 transition-colors">
           <textarea
-            rows={3}
+            rows={5}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             onBlur={() => {
@@ -715,15 +803,39 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
 
       {/* Minimalist Footer */}
       <div className="px-4 py-2.5 border-t border-border flex items-center justify-between text-xs shrink-0">
-        <span className="inline-flex items-center gap-1.5 font-mono text-muted-foreground min-w-0">
-          <span
-            className="size-2 rounded-full shrink-0"
-            style={{ backgroundColor: folderColor || "#71717a" }}
-          />
-          <span className="truncate max-w-[160px]">
-            {folderName || t.tasks.sheet.inbox}
+        {sourceClip && folders && onUpdateClipFolder ? (
+          <div className="inline-flex items-center gap-1.5 font-mono text-muted-foreground min-w-0">
+            <span
+              className="size-2 rounded-full shrink-0"
+              style={{ backgroundColor: sourceClipFolderColor }}
+            />
+            <select
+              value={sourceClip.folder_id || ""}
+              onChange={(e) =>
+                onUpdateClipFolder(sourceClip.id, e.target.value || null)
+              }
+              aria-label={t.tasks.sheet.folder}
+              className="bg-transparent text-xs font-mono text-foreground hover:text-primary outline-none cursor-pointer truncate max-w-[160px]"
+            >
+              <option value="">{t.clips.unfiled}</option>
+              {folders.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 font-mono text-muted-foreground min-w-0">
+            <span
+              className="size-2 rounded-full shrink-0"
+              style={{ backgroundColor: folderColor || "#71717a" }}
+            />
+            <span className="truncate max-w-[160px]">
+              {folderName || t.tasks.sheet.inbox}
+            </span>
           </span>
-        </span>
+        )}
 
         <button
           type="button"

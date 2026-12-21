@@ -5,6 +5,7 @@ import {
   isValidHttpUrl,
   sanitizeExternalUrl,
   toLocalDateIso,
+  addDaysLocalIso,
   buildClipToTaskPayload,
   buildLinkedTaskMap,
   resolveTaskFolderId,
@@ -131,6 +132,13 @@ describe("Core utilities", () => {
     expect(toClipKanbanStatus("inbox")).toBe("inbox");
     expect(toClipKanbanStatus("vault")).toBe("reading");
     expect(toClipKanbanStatus("archived")).toBe("archive");
+  });
+
+  it("computes relative local ISO dates across month and year boundaries", () => {
+    expect(addDaysLocalIso(new Date(2026, 11, 20), 0)).toBe("2026-12-20");
+    expect(addDaysLocalIso(new Date(2026, 11, 20), 1)).toBe("2026-12-21");
+    expect(addDaysLocalIso(new Date(2026, 11, 31), 1)).toBe("2027-01-01");
+    expect(addDaysLocalIso(new Date(2026, 1, 28), 1)).toBe("2026-03-01");
   });
 });
 
